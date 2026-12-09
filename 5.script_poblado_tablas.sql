@@ -1,76 +1,197 @@
-SET SERVEROUTPUT ON;
+-- 1. Gestor y jugadores (las contraseñas se guardan como hash SHA-256)
+CALL PR_REGISTRAR_GESTOR('marta@golyformacion.es', 'Marta2026!', 'Marta Gómez', '600111222');                      -- id 1
+CALL PR_REGISTRAR_JUGADOR('lucas@golyformacion.es', 'Lucas2026!', 'Lucas Martín', '600333444', DATE '2015-05-12');   -- id 2
+CALL PR_REGISTRAR_JUGADOR('ana@golyformacion.es', 'Ana2026!', 'Ana Ruiz', '600555666', DATE '2015-08-20');           -- id 3
+CALL PR_REGISTRAR_JUGADOR('pablo@golyformacion.es', 'Pablo2026!', 'Pablo Díaz', '600777888', DATE '2011-02-10');     -- id 4
 
--- 1. Inserción de Gestores y Jugadores mediante procedimientos
-BEGIN
-    PR_REGISTRAR_GESTOR('marta@golyformacion.es', 'hash_marta_123', 'Marta Gómez', '600111222');
-    PR_REGISTRAR_JUGADOR('lucas@golyformacion.es', 'hash_lucas_123', 'Lucas Martín', '600333444', DATE '2015-05-12');
-    PR_REGISTRAR_JUGADOR('ana@golyformacion.es', 'hash_ana_123', 'Ana Ruiz', '600555666', DATE '2015-08-20');
-    PR_REGISTRAR_JUGADOR('pablo@golyformacion.es', 'hash_pablo_123', 'Pablo Díaz', '600777888', DATE '2011-02-10');
-END;
-/
+-- 2. Campos alquilados por Marta
+INSERT INTO Campos (ubicacion, estado, id_gestor) VALUES ('Polideportivo Norte', 'ACTIVO', 1);   -- id 1
+INSERT INTO Campos (ubicacion, estado, id_gestor) VALUES ('Campo Municipal Sur', 'INACTIVO', 1); -- id 2
 
--- 2. Inserción de Campos (Marta tiene id_usuario = 1)
-INSERT INTO Campos (ubicacion, estado, id_gestor) VALUES ('Polideportivo Norte', 'ACTIVO', 1);
-INSERT INTO Campos (ubicacion, estado, id_gestor) VALUES ('Campo Municipal Sur', 'INACTIVO', 1);
+-- 3. Equipos
+INSERT INTO Equipos (grupo, temporada) VALUES ('Alevín A', '2026/2027'); -- id 1
+INSERT INTO Equipos (grupo, temporada) VALUES ('Cadete B', '2026/2027'); -- id 2
 
--- 3. Inserción de Equipos
-INSERT INTO Equipos (grupo, temporada) VALUES ('Alevín A', '2026/2027');
-INSERT INTO Equipos (grupo, temporada) VALUES ('Cadete B', '2026/2027');
-
--- 4. Asignación de Jugadores a Equipos (Lucas=2, Ana=3 -> Alevín A; Pablo=4 -> Cadete B)
+-- 4. Jugadores en equipos (Lucas y Ana -> Alevín A; Pablo -> Cadete B)
 INSERT INTO Pertenece_Equipo (id_jugador, id_equipo) VALUES (2, 1);
 INSERT INTO Pertenece_Equipo (id_jugador, id_equipo) VALUES (3, 1);
 INSERT INTO Pertenece_Equipo (id_jugador, id_equipo) VALUES (4, 2);
 
--- 5. Registro de Pagos
--- Lucas (id=2) paga en noviembre 2026
-INSERT INTO Pagos (importe, fecha, id_jugador) VALUES (45.00, DATE '2026-11-02', 2);
--- Ana (id=3) solo tiene pago de octubre 2026
-INSERT INTO Pagos (importe, fecha, id_jugador) VALUES (45.00, DATE '2026-10-03', 3);
--- Pablo (id=4) paga en noviembre 2026
-INSERT INTO Pagos (importe, fecha, id_jugador) VALUES (50.00, DATE '2026-11-05', 4);
+-- 5. Pagos
+INSERT INTO Pagos (importe, fecha, id_jugador) VALUES (45.00, DATE '2026-11-02', 2); -- Lucas, noviembre
+INSERT INTO Pagos (importe, fecha, id_jugador) VALUES (45.00, DATE '2026-10-03', 3); -- Ana, solo octubre
+INSERT INTO Pagos (importe, fecha, id_jugador) VALUES (50.00, DATE '2026-11-05', 4); -- Pablo, noviembre
 
--- 6. Registro de Sesión de Entrenamiento en Polideportivo Norte (id_campo=1) para Alevín A (id_equipo=1)
+-- 6. Sesiones de Alevín A en el Polideportivo Norte
 INSERT INTO Sesiones_Entrenamiento (fecha_hora_inicio, fecha_hora_fin, id_equipo, id_campo)
-VALUES (TIMESTAMP '2026-11-10 17:00:00', TIMESTAMP '2026-11-10 18:30:00', 1, 1);
-
-COMMIT;
+VALUES ('2026-11-10 17:00:00', '2026-11-10 18:30:00', 1, 1); -- id 1
+INSERT INTO Sesiones_Entrenamiento (fecha_hora_inicio, fecha_hora_fin, id_equipo, id_campo)
+VALUES ('2026-11-17 17:00:00', '2026-11-17 18:30:00', 1, 1); -- id 2
 
 -- =========================================================================
--- EJECUCIÓN DE ESCENARIOS DE PRUEBA (APARTADO 5.2)
+-- ESCENARIOS DE PRUEBA (apartado 5.2 del README)
+-- Cada escenario va en su propio bloque con un handler que captura el error
+-- esperado y lo muestra como resultado.
 -- =========================================================================
+DELIMITER //
 
--- ESCENARIO 1 (VÁLIDO): Lucas (id=2) participa en sesión 1 con rendimiento 8
+CREATE OR REPLACE PROCEDURE PR_EJECUTAR_ESCENARIOS ()
 BEGIN
-    PR_REGISTRAR_PARTICIPACION(2, 1, DATE '2026-11-10', 8);
-    DBMS_OUTPUT.PUT_LINE('Escenario 1 OK: Participación de Lucas registrada correctamente.');
-END;
-/
+    DECLARE v_msg TEXT;
+    DECLARE v_i INT;
+    DECLARE v_equipo INT;
+    DECLARE v_jugador INT;
 
--- ESCENARIO 2 (ERROR R01/R03): Ana (id=3) no pagó noviembre
-BEGIN
-    PR_REGISTRAR_PARTICIPACION(3, 1, DATE '2026-11-10', 7);
-EXCEPTION
-    WHEN OTHERS THEN
-        DBMS_OUTPUT.PUT_LINE('Escenario 2 Rechazado Esperado -> ' || SQLERRM);
-END;
-/
+    DROP TEMPORARY TABLE IF EXISTS tmp_resultados;
+    CREATE TEMPORARY TABLE tmp_resultados (escenario VARCHAR(60), resultado VARCHAR(400));
 
--- ESCENARIO 3 (ERROR R02): Rendimiento 11 fuera de rango
-BEGIN
-    INSERT INTO Participaciones (id_jugador, id_sesion, fecha_acude, rendimiento)
-    VALUES (2, 1, DATE '2026-11-10', 11);
-EXCEPTION
-    WHEN OTHERS THEN
-        DBMS_OUTPUT.PUT_LINE('Escenario 3 Rechazado Esperado -> ' || SQLERRM);
-END;
-/
+    -- ESCENARIO 1 (VÁLIDO): Lucas participa en la sesión del 10/11 con rendimiento 8
+    BEGIN
+        DECLARE EXIT HANDLER FOR SQLEXCEPTION
+        BEGIN
+            GET DIAGNOSTICS CONDITION 1 v_msg = MESSAGE_TEXT;
+            INSERT INTO tmp_resultados VALUES ('1. Participacion valida', CONCAT('FALLO INESPERADO: ', v_msg));
+        END;
+        CALL PR_REGISTRAR_PARTICIPACION(2, 1, DATE '2026-11-10', 8);
+        INSERT INTO tmp_resultados VALUES ('1. Participacion valida', 'OK: participacion de Lucas registrada');
+    END;
 
--- ESCENARIO 4 (ERROR R04): Pablo (id=4, Cadete B) intenta entrenar con Alevín A (sesión 1)
-BEGIN
-    PR_REGISTRAR_PARTICIPACION(4, 1, DATE '2026-11-10', 9);
-EXCEPTION
-    WHEN OTHERS THEN
-        DBMS_OUTPUT.PUT_LINE('Escenario 4 Rechazado Esperado -> ' || SQLERRM);
-END;
-/
+    -- ESCENARIO 2 (R01): Ana no ha pagado noviembre
+    BEGIN
+        DECLARE EXIT HANDLER FOR SQLEXCEPTION
+        BEGIN
+            GET DIAGNOSTICS CONDITION 1 v_msg = MESSAGE_TEXT;
+            INSERT INTO tmp_resultados VALUES ('2. Sin pago del mes (R01)', CONCAT('Rechazado: ', v_msg));
+        END;
+        CALL PR_REGISTRAR_PARTICIPACION(3, 1, DATE '2026-11-10', 7);
+        INSERT INTO tmp_resultados VALUES ('2. Sin pago del mes (R01)', 'ERROR: deberia haberse rechazado');
+    END;
+
+    -- ESCENARIO 3 (R02): rendimiento 11 (Lucas en la sesión del 17/11)
+    BEGIN
+        DECLARE EXIT HANDLER FOR SQLEXCEPTION
+        BEGIN
+            GET DIAGNOSTICS CONDITION 1 v_msg = MESSAGE_TEXT;
+            INSERT INTO tmp_resultados VALUES ('3. Rendimiento 11 (R02)', CONCAT('Rechazado: ', v_msg));
+        END;
+        CALL PR_REGISTRAR_PARTICIPACION(2, 2, DATE '2026-11-17', 11);
+        INSERT INTO tmp_resultados VALUES ('3. Rendimiento 11 (R02)', 'ERROR: deberia haberse rechazado');
+    END;
+
+    -- ESCENARIO 4 (R03): Pablo (Cadete B) en una sesión de Alevín A
+    BEGIN
+        DECLARE EXIT HANDLER FOR SQLEXCEPTION
+        BEGIN
+            GET DIAGNOSTICS CONDITION 1 v_msg = MESSAGE_TEXT;
+            INSERT INTO tmp_resultados VALUES ('4. Otro equipo (R03)', CONCAT('Rechazado: ', v_msg));
+        END;
+        CALL PR_REGISTRAR_PARTICIPACION(4, 1, DATE '2026-11-10', 9);
+        INSERT INTO tmp_resultados VALUES ('4. Otro equipo (R03)', 'ERROR: deberia haberse rechazado');
+    END;
+
+    -- ESCENARIO 5 (R04): jugador número 26 en Infantil A
+    INSERT INTO Equipos (grupo, temporada) VALUES ('Infantil A', '2026/2027');
+    SET v_equipo = LAST_INSERT_ID();
+    SET v_i = 1;
+    WHILE v_i <= 26 DO
+        CALL PR_REGISTRAR_JUGADOR(CONCAT('infantil', v_i, '@golyformacion.es'), 'Infantil2026!',
+                                  CONCAT('Jugador Infantil ', v_i), '600000000', DATE '2013-01-01');
+        SET v_jugador = LAST_INSERT_ID();
+        IF v_i <= 25 THEN
+            INSERT INTO Pertenece_Equipo (id_jugador, id_equipo) VALUES (v_jugador, v_equipo);
+        END IF;
+        SET v_i = v_i + 1;
+    END WHILE;
+    BEGIN
+        DECLARE EXIT HANDLER FOR SQLEXCEPTION
+        BEGIN
+            GET DIAGNOSTICS CONDITION 1 v_msg = MESSAGE_TEXT;
+            INSERT INTO tmp_resultados VALUES ('5. Jugador 26 (R04)', CONCAT('Rechazado: ', v_msg));
+        END;
+        INSERT INTO Pertenece_Equipo (id_jugador, id_equipo) VALUES (v_jugador, v_equipo);
+        INSERT INTO tmp_resultados VALUES ('5. Jugador 26 (R04)', 'ERROR: deberia haberse rechazado');
+    END;
+
+    -- ESCENARIO 6 (R05): sesión en un campo INACTIVO
+    BEGIN
+        DECLARE EXIT HANDLER FOR SQLEXCEPTION
+        BEGIN
+            GET DIAGNOSTICS CONDITION 1 v_msg = MESSAGE_TEXT;
+            INSERT INTO tmp_resultados VALUES ('6. Campo inactivo (R05)', CONCAT('Rechazado: ', v_msg));
+        END;
+        INSERT INTO Sesiones_Entrenamiento (fecha_hora_inicio, fecha_hora_fin, id_equipo, id_campo)
+        VALUES ('2026-11-24 17:00:00', '2026-11-24 18:30:00', 1, 2);
+        INSERT INTO tmp_resultados VALUES ('6. Campo inactivo (R05)', 'ERROR: deberia haberse rechazado');
+    END;
+
+    -- ESCENARIO 7 (R06): equipo repetido (mismo grupo y temporada)
+    BEGIN
+        DECLARE EXIT HANDLER FOR SQLEXCEPTION
+        BEGIN
+            GET DIAGNOSTICS CONDITION 1 v_msg = MESSAGE_TEXT;
+            INSERT INTO tmp_resultados VALUES ('7. Equipo repetido (R06)', CONCAT('Rechazado: ', v_msg));
+        END;
+        INSERT INTO Equipos (grupo, temporada) VALUES ('Alevín A', '2026/2027');
+        INSERT INTO tmp_resultados VALUES ('7. Equipo repetido (R06)', 'ERROR: deberia haberse rechazado');
+    END;
+
+    -- ESCENARIO 8 (R07): convertir a un jugador en gestor
+    BEGIN
+        DECLARE EXIT HANDLER FOR SQLEXCEPTION
+        BEGIN
+            GET DIAGNOSTICS CONDITION 1 v_msg = MESSAGE_TEXT;
+            INSERT INTO tmp_resultados VALUES ('8. Cambio de tipo (R07)', CONCAT('Rechazado: ', v_msg));
+        END;
+        UPDATE Usuarios SET tipo_usuario = 'GESTOR' WHERE id_usuario = 2;
+        INSERT INTO tmp_resultados VALUES ('8. Cambio de tipo (R07)', 'ERROR: deberia haberse rechazado');
+    END;
+
+    -- ESCENARIO 9 (R08): sesión que termina antes de empezar
+    BEGIN
+        DECLARE EXIT HANDLER FOR SQLEXCEPTION
+        BEGIN
+            GET DIAGNOSTICS CONDITION 1 v_msg = MESSAGE_TEXT;
+            INSERT INTO tmp_resultados VALUES ('9. Fin antes de inicio (R08)', CONCAT('Rechazado: ', v_msg));
+        END;
+        INSERT INTO Sesiones_Entrenamiento (fecha_hora_inicio, fecha_hora_fin, id_equipo, id_campo)
+        VALUES ('2026-11-24 19:00:00', '2026-11-24 18:00:00', 1, 1);
+        INSERT INTO tmp_resultados VALUES ('9. Fin antes de inicio (R08)', 'ERROR: deberia haberse rechazado');
+    END;
+
+    -- ESCENARIO 10 (R09): fecha de asistencia distinta del día de la sesión
+    BEGIN
+        DECLARE EXIT HANDLER FOR SQLEXCEPTION
+        BEGIN
+            GET DIAGNOSTICS CONDITION 1 v_msg = MESSAGE_TEXT;
+            INSERT INTO tmp_resultados VALUES ('10. Fecha de asistencia (R09)', CONCAT('Rechazado: ', v_msg));
+        END;
+        CALL PR_REGISTRAR_PARTICIPACION(2, 2, DATE '2026-11-18', 7);
+        INSERT INTO tmp_resultados VALUES ('10. Fecha de asistencia (R09)', 'ERROR: deberia haberse rechazado');
+    END;
+
+    -- ESCENARIO 11 (R04 por UPDATE): mover a Pablo a Infantil A, que ya tiene 25
+    BEGIN
+        DECLARE EXIT HANDLER FOR SQLEXCEPTION
+        BEGIN
+            GET DIAGNOSTICS CONDITION 1 v_msg = MESSAGE_TEXT;
+            INSERT INTO tmp_resultados VALUES ('11. Mover a equipo lleno (R04)', CONCAT('Rechazado: ', v_msg));
+        END;
+        UPDATE Pertenece_Equipo SET id_equipo = v_equipo WHERE id_jugador = 4;
+        INSERT INTO tmp_resultados VALUES ('11. Mover a equipo lleno (R04)', 'ERROR: deberia haberse rechazado');
+    END;
+
+    -- ESCENARIO 12: cambiar de equipo una sesión con participaciones
+    BEGIN
+        DECLARE EXIT HANDLER FOR SQLEXCEPTION
+        BEGIN
+            GET DIAGNOSTICS CONDITION 1 v_msg = MESSAGE_TEXT;
+            INSERT INTO tmp_resultados VALUES ('12. Cambiar equipo de sesion', CONCAT('Rechazado: ', v_msg));
+        END;
+        UPDATE Sesiones_Entrenamiento SET id_equipo = 2 WHERE id_sesion = 1;
+        INSERT INTO tmp_resultados VALUES ('12. Cambiar equipo de sesion', 'ERROR: deberia haberse rechazado');
+    END;
+
+    SELECT * FROM tmp_resultados;
+    DROP TEMPORARY TABLE tmp_resultados;
+END//
+
