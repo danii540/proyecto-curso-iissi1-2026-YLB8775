@@ -640,34 +640,64 @@ Matriz entre los elementos del modelo conceptual y los requisitos. Por legibilid
 
 ## 7. Modelo relacional en 3FN
 
-- Relaciones obtenidas al aplicar la transformación del modelo conceptual.
+### 7.1. Relaciones obtenidas al aplicar la transformación del modelo conceptual
 
-### 7.1.  Justificación de la estrategia de transformación de jerarquías
+A partir de las reglas de transformación del Modelo Conceptual (MC) al Modelo Relacional, se obtienen las siguientes tablas normalizadas en Tercera Forma Normal (3FN):
 
-- si se identificaron jerarquías en el MC.
+* **Usuarios** (<u>id_usuario</u>, email, password, nombre, telefono, tipo_usuario)
+  * `email`: `UNIQUE`, `NOT NULL` (clave alternativa).
+  * `tipo_usuario`: `CHECK (tipo_usuario IN ('JUGADOR', 'GESTOR'))`.
+* **Jugadores** (<u>id_usuario</u>, fecha_nacimiento)
+  * `id_usuario`: `FOREIGN KEY` → `Usuarios(id_usuario)` `ON DELETE CASCADE`.
+* **Gestores** (<u>id_usuario</u>)
+  * `id_usuario`: `FOREIGN KEY` → `Usuarios(id_usuario)` `ON DELETE CASCADE`.
+* **Campos** (<u>id_campo</u>, ubicacion, estado, id_gestor)
+  * `estado`: `CHECK (estado IN ('ACTIVO', 'INACTIVO'))`.
+  * `id_gestor`: `FOREIGN KEY` → `Gestores(id_usuario)` (representa la asociación *alquila* 1:N).
+* **Equipos** (<u>id_equipo</u>, grupo, temporada)
+  * `(grupo, temporada)`: `UNIQUE` (clave alternativa que garantiza la unicidad del equipo, **R06**).
+* **Pertenece_Equipo** (<u>id_jugador, id_equipo</u>)
+  * `id_jugador`: `FOREIGN KEY` → `Jugadores(id_usuario)` `ON DELETE CASCADE`.
+  * `id_equipo`: `FOREIGN KEY` → `Equipos(id_equipo)` `ON DELETE CASCADE`.
+* **Pagos** (<u>id_pago</u>, importe, fecha, id_jugador)
+  * `importe`: `CHECK (importe > 0)`.
+  * `id_jugador`: `FOREIGN KEY` → `Jugadores(id_usuario)` `ON DELETE CASCADE`.
+* **Sesiones_Entrenamiento** (<u>id_sesion</u>, fecha_hora_inicio, fecha_hora_fin, id_equipo, id_campo)
+  * `id_equipo`: `FOREIGN KEY` → `Equipos(id_equipo)`.
+  * `id_campo`: `FOREIGN KEY` → `Campos(id_campo)`.
+* **Participaciones** (<u>id_jugador, id_sesion</u>, fecha_acude, rendimiento)
+  * `id_jugador`: `FOREIGN KEY` → `Jugadores(id_usuario)`.
+  * `id_sesion`: `FOREIGN KEY` → `Sesiones_Entrenamiento(id_sesion)` `ON DELETE CASCADE`.
+  * `rendimiento`: `CHECK (rendimiento >= 0 AND rendimiento <= 10)`.
+
+### 7.2. Justificación de la estrategia de transformación de jerarquías
+
+En el modelo conceptual se identifica una jerarquía de especialización **completa y disjunta** (`{complete, disjoint}`, **R07**) en la que la superclase `Usuario` se especializa en `Jugador` y `Gestor`.
+
+Para su paso al modelo relacional se ha seleccionado la **estrategia de tabla para la superclase y tablas para cada subclase (Opción A / Relación por clase)** por los siguientes motivos:
+
+1. **Integridad referencial por rol:** Tanto `Jugador` como `Gestor` mantienen asociaciones exclusivas en el dominio (`Jugador` con `Pagos`, `Equipos` y `Participaciones`; `Gestor` con `Campos`). Separar las subclases permite definir claves ajenas específicas a cada tabla hija, impidiendo a nivel estructural que un gestor pueda ser inscrito en un equipo o que un jugador alquile un campo.
+2. **Ausencia de valores nulos:** Evita almacenar atributos exclusivos de una subclase (como `fecha_nacimiento`) con valores `NULL` en las filas correspondientes al otro perfil.
+3. **Garantía de disyunción y completitud:** Mediante el atributo discriminante `tipo_usuario` en `Usuarios`, los triggers de validación (`TRG_DISJUNCION_JUGADOR` y `TRG_DISJUNCION_GESTOR`) y los procedimientos de alta (`PR_REGISTRAR_JUGADOR` y `PR_REGISTRAR_GESTOR`), se asegura que todo usuario pertenezca exactamente a una de las dos subclases.
+
+---
+
+## 8. Matriz de trazabilidad MC / SQL
+
+| ID Restricción MC | Descripción de la restricción | Elemento SQL que la implementa | Tipo de mecanismo |
+| :--- | :--- | :--- | :--- |
+| **R01** | El jugador debe tener realizado el pago del mes en el que acude a la sesión. | `TRG_VALIDAR_PARTICIPACION` + `FN_TIENE_PAGO_CORRIENTE` | Trigger (`BEFORE INSERT OR UPDATE`) y Función |
+| **R02** | El rendimiento debe estar entre 0 y 10. | `CHK_RENDIMIENTO` | Restricción `CHECK` en `Participaciones` |
+| **R03** | No se puede registrar participación si el jugador no tiene el pago corriente del mes de la sesión. | `TRG_VALIDAR_PARTICIPACION` + `FN_TIENE_PAGO_CORRIENTE` | Trigger (`BEFORE INSERT OR UPDATE`) y Función |
+| **R04** | Un jugador solo puede participar en sesiones de equipos a los que pertenece. | `TRG_VALIDAR_PARTICIPACION` | Trigger (`BEFORE INSERT OR UPDATE`) |
+| **R05** | Un equipo no puede tener más de 25 jugadores. | `TRG_MAX_JUGADORES_EQUIPO` | Trigger (`BEFORE INSERT` en `Pertenece_Equipo`) |
+| **R06** | Un equipo se identifica de forma única por `(grupo, temporada)`. | `UQ_EQUIPO_GRUPO_TEMP` | Restricción `UNIQUE` en `Equipos` |
+| **R07** | La especialización de `Usuario` en `Jugador` y `Gestor` es completa y disjunta. | `CHK_TIPO_USUARIO`, `TRG_DISJUNCION_JUGADOR`, `TRG_DISJUNCION_GESTOR` | `CHECK` + Triggers en subclases |
+| **R08** | La sesión debe terminar después de empezar (`fechaHoraFin > fechaHoraInicio`). | `CHK_FECHAS_SESION` | Restricción `CHECK` en `Sesiones_Entrenamiento` |
+| **Extra** | Solo se pueden programar sesiones en campos con estado `'ACTIVO'`. | `TRG_CAMPO_ACTIVO` | Trigger (`BEFORE INSERT OR UPDATE` en `Sesiones_Entrenamiento`) |
 
 
-### 8. Matriz de trazabilidad MC/SQL (opcional):
 
-- Restricciones sobre el MC / Elementos del modelo tecnológico (SQL) (Triggers, checks, etc.)
-- Incluir Reglas de negocio — Constraints/Triggers en las matrices de trazabilidad para el entregable 3
-
-|       | EntidadX   | AsociaciónX  | RestricciónX  | Entidad2 ...   | 
-|:-------|:-------|:-------|:-------|:-------|
-| TABLA-1 |        |        |        |        |
-| TABLA-2 |        |        |        |        |
-| TABLA-3 |        |        |        |        |
-| TABLA-4 |        |        |        |        |
-| TRIG-1 |        |        |        |        |
-| TRIG-2 | X      | X      |        | X      |
-| TRIG-3 |        | X      |        | X      |
-| TRIG-4 |        |        | X      |        |
-| CONST-1 |        |        |        |        |
-| CONST-2 | X      | X      |        | X      |
-| CONST-3 |        | X      |        | X      |
-| CONST-4 |        |        | X      |        |
-
-Se consideran todo tipo de constraints declarativas (aquellas definidas durante el CREATE TABLE).
 -- fin entregable 3 --
 
 ## Referencias
