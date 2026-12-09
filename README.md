@@ -41,17 +41,11 @@ Los términos específicos empleados en el dominio del problema son los siguient
 
 El sistema de gestión de la academia de fútbol administra usuarios, equipos, entrenamientos, pagos y campos deportivos. El modelo conceptual establece las siguientes relaciones y restricciones:
 
-* **Gestión de usuarios:** Usuario se especializa en Jugador y Gestor mediante una jerarquía completa y disjunta. Ambos perfiles comparten las credenciales `email` y `contraseña`.
-
-* **Control de pagos:** Cada Pago registra el `importe` y la `fecha`, y está asociado a un Jugador. El pago mensual debe estar realizado para que el jugador participe en los entrenamientos.
-
-* **Gestión de equipos:** Equipo se identifica mediante `grupo` y `temporada`. Los jugadores juegan en equipos y cada equipo tiene un máximo de 25 jugadores.
-
-* **Gestión de entrenamientos:** Las sesiones registran `fechaHoraInicio` y `fechaHoraFin`. La participación de cada jugador en una sesión se registra mediante la clase de asociación Participación, con `fechaAcude` y `Rendimiento`.
-
-* **Gestión de campos:** El Gestor alquila los campos deportivos.
-
-* **Evaluación deportiva:** El rendimiento de cada jugador en una sesión debe estar entre 0 y 10.
+* **RG-01. Gestión de usuarios:** registrar a gestores y jugadores con sus credenciales de acceso.
+* **RG-02. Gestión de equipos:** organizar a los jugadores en equipos por grupo y temporada, respetando el cupo máximo.
+* **RG-03. Gestión de campos y sesiones:** registrar los campos alquilados y programar sesiones de entrenamiento en ellos.
+* **RG-04. Control de cuotas:** registrar los pagos y detectar a los jugadores que no han pagado el mes.
+* **RG-05. Seguimiento deportivo:** registrar la asistencia y el rendimiento de cada jugador en cada sesión y consultarlos.
 
 ### 3.2. Usuarios del sistema
 
@@ -138,7 +132,7 @@ El sistema distingue dos tipos de usuarios: Jugador y Gestor. Ambos heredan de U
 
 **Como** Gestor
 
-**Quiero** guardar las credenciales de los usuarios
+**Quiero** disponer de la información sobre los usuarios
 
 **Para** que puedan identificarse en el sistema.
 
@@ -169,7 +163,7 @@ El sistema distingue dos tipos de usuarios: Jugador y Gestor. Ambos heredan de U
 
 **Como** Gestor
 
-**Quiero** guardar mis datos de perfil
+**Quiero** guardar mis datos de perfil y saber qué campos se alquilan
 
 **Para** realizar las gestiones de la academia.
 
@@ -185,9 +179,9 @@ El sistema distingue dos tipos de usuarios: Jugador y Gestor. Ambos heredan de U
 
 **Como** Gestor
 
-**Quiero** guardar la información de los equipos
+**Quiero** disponer del grupo y la temporada de cada equipo y de sus jugadores
 
-**Para** organizarlos por grupo y temporada.
+**Para** organizar la academia por temporadas.
 
 **Prueba de aceptación**
 
@@ -202,9 +196,9 @@ El sistema distingue dos tipos de usuarios: Jugador y Gestor. Ambos heredan de U
 
 **Como** Gestor
 
-**Quiero** guardar los datos de las sesiones
+**Quiero** disponer de la fecha y hora de inicio y de fin de cada sesión, del equipo que entrena y del campo donde se realiza
 
-**Para** organizar los entrenamientos de los equipos.
+**Para** planificar los entrenamientos de los equipos.
 
 **Prueba de aceptación**
 
@@ -214,7 +208,7 @@ El sistema distingue dos tipos de usuarios: Jugador y Gestor. Ambos heredan de U
 
 ---
 
-#### R.I.08. Datos de participación y rendimiento
+#### R.I.06. Datos de participación y rendimiento
 
 **Como** Gestor
 
@@ -230,13 +224,13 @@ El sistema distingue dos tipos de usuarios: Jugador y Gestor. Ambos heredan de U
 
 ---
 
-#### R.I.09. Datos del pago
+#### R.I.07. Datos del pago
 
 **Como** Gestor
 
-**Quiero** guardar los datos de los pagos de los jugadores
+**Quiero** disponer del importe y la fecha de cada pago y del jugador que lo realiza
 
-**Para** controlar el abono mensual.
+**Para** controlar las cuotas.
 
 **Prueba de aceptación**
 
@@ -246,13 +240,13 @@ El sistema distingue dos tipos de usuarios: Jugador y Gestor. Ambos heredan de U
 
 ---
 
-#### R.I.10. Datos del campo
+#### R.I.08. Datos del campo
 
 **Como** Gestor
 
-**Quiero** guardar los datos de los campos deportivos
+**Quiero**  disponer de la ubicación y el estado (activo o inactivo) de cada campo y del gestor que lo alquila
 
-**Para** gestionar su alquiler.
+**Para** gestionar las instalaciones.
 
 **Prueba de aceptación**
 
