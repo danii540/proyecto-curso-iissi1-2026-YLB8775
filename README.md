@@ -49,12 +49,12 @@ El sistema de gestión de la academia de fútbol administra usuarios, equipos, e
 
 ### 3.2. Usuarios del sistema
 
-El sistema distingue dos tipos de usuarios: Jugador y Gestor. Ambos heredan de Usuario, que almacena `email` y `contraseña`. La especialización es completa y disjunta, por lo que todo Usuario pertenece a uno de esos perfiles.
-
 | **Tipo de actor** | **Rol / perfil** | **Descripción** |
 | :--- | :--- | :--- |
-| **Jugador** | Alumno de la academia | Tiene los atributos `nombre`, `fechaNacimiento` y `telefono`. Realiza pagos, juega en equipos y participa en sesiones de entrenamiento. |
-| **Gestor** | Responsable administrativo | Tiene los atributos `nombre` y `telefono`. Se encarga de alquilar campos y gestionar la actividad de la academia. |
+| **Gestor** | Personal administrativo | Alquila campos, organiza equipos, programa sesiones y registra pagos y asistencias. Consulta todos los listados. |
+| **Jugador** | Alumno de la academia | Paga la cuota mensual, juega en equipos y asiste a las sesiones. |
+
+Ambos tienen las credenciales y datos de contacto de Usuario (`email`, `contraseña`, `nombre`, `telefono`). Todo usuario es exactamente de uno de los dos tipos.
 
 ## 4. Catálogo de requisitos
 
@@ -73,6 +73,7 @@ El sistema distingue dos tipos de usuarios: Jugador y Gestor. Ambos heredan de U
 * Registrar para cada Pago el `importe` y la `fecha`.
 * Asociar cada pago con el Jugador correspondiente.
 * Comprobar que el jugador ha realizado el pago mensual antes de permitirle participar en el entrenamiento.
+* Se registra un pago de 45 € a un jugador y su total pagado aumenta en 45 €.
 
 ---
 
@@ -138,8 +139,10 @@ El sistema distingue dos tipos de usuarios: Jugador y Gestor. Ambos heredan de U
 
 **Prueba de aceptación**
 
-* Guardar el `email` y la `contraseña` de cada Usuario.
-* Comprobar que Usuario se especializa en Jugador y Gestor mediante una jerarquía completa y disjunta.
+*  Se registra un usuario con todos sus datos y aparece en los listados.
+* Se intenta registrar un usuario con un email ya registrado y se recibe un error.
+* No se permiten usuarios sin alguno de sus datos.
+* Todo usuario registrado es jugador o gestor, nunca los dos.
 
 ---
 
@@ -155,7 +158,7 @@ El sistema distingue dos tipos de usuarios: Jugador y Gestor. Ambos heredan de U
 
 * Guardar el `nombre`, la `fechaNacimiento` y el `telefono`.
 * Incluir las credenciales heredadas de Usuario.
-* Asociar al jugador con sus pagos, equipos y participaciones en sesiones.
+* No se permite registrar un jugador sin`fechaNacimiento`.
 
 ---
 
@@ -169,9 +172,7 @@ El sistema distingue dos tipos de usuarios: Jugador y Gestor. Ambos heredan de U
 
 **Prueba de aceptación**
 
-* Guardar el `nombre` y el `telefono`.
-* Incluir las credenciales heredadas de Usuario.
-* Asociar al Gestor con los campos que alquila.
+* Se registra un campo alquilado por un gestor y aparece ese gestor como responsable en el calendario (RF-04).
 
 ---
 
@@ -205,6 +206,7 @@ El sistema distingue dos tipos de usuarios: Jugador y Gestor. Ambos heredan de U
 * Guardar `fechaHoraInicio` y `fechaHoraFin`.
 * Asociar las sesiones con los equipos.
 * Registrar las participaciones de los jugadores en cada sesión.
+* Al eliminar un equipo se eliminan también sus sesiones.
 
 ---
 
@@ -251,7 +253,7 @@ El sistema distingue dos tipos de usuarios: Jugador y Gestor. Ambos heredan de U
 **Prueba de aceptación**
 
 * Asociar cada Campo con el Gestor que lo alquila.
-* Registrar y consultar los atributos `Item 1`, `Item 2` e `Item 3`, tal como aparecen en el modelo conceptual.
+* Se intenta registrar un campo con un estado distinto de activo o inactivo y se recibe un error.
 
 ---
 
