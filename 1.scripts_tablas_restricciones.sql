@@ -1,5 +1,8 @@
+-- =========================================================================
+-- 1. Creación de tablas y restricciones (MariaDB)
+-- =========================================================================
 
--- Borrado previo ordenado (hijas primero) para permitir re-ejecución
+-- Borrado previo ordenado (tablas hijas primero) para poder re-ejecutar el script
 DROP TABLE IF EXISTS Participaciones;
 DROP TABLE IF EXISTS Sesiones_Entrenamiento;
 DROP TABLE IF EXISTS Pagos;
@@ -10,20 +13,20 @@ DROP TABLE IF EXISTS Gestores;
 DROP TABLE IF EXISTS Jugadores;
 DROP TABLE IF EXISTS Usuarios;
 
--- 1. Usuarios (superclase de la jerarquía {completa, disjunta}, R07)
+-- Usuarios: superclase de la jerarquía {completa, disjunta} (R07, R.I.01)
 CREATE TABLE Usuarios (
     id_usuario INT NOT NULL AUTO_INCREMENT,
     email VARCHAR(100) NOT NULL,
-    password VARCHAR(255) NOT NULL,          -- se guarda el hash SHA-256 (RNF-01)
+    password VARCHAR(255) NOT NULL,          -- hash SHA-256 de la contraseña (R.N.F. 01)
     nombre VARCHAR(100) NOT NULL,
     telefono VARCHAR(20) NOT NULL,
-    tipo_usuario VARCHAR(10) NOT NULL,       -- discriminante de la jerarquía
+    tipo_usuario VARCHAR(10) NOT NULL,       -- discriminante de la jerarquía (R07)
     CONSTRAINT PK_USUARIOS PRIMARY KEY (id_usuario),
-    CONSTRAINT UQ_USUARIO_EMAIL UNIQUE (email),
-    CONSTRAINT CHK_TIPO_USUARIO CHECK (tipo_usuario IN ('JUGADOR', 'GESTOR'))
+    CONSTRAINT UQ_USUARIO_EMAIL UNIQUE (email),                              -- R.I.01
+    CONSTRAINT CHK_TIPO_USUARIO CHECK (tipo_usuario IN ('JUGADOR', 'GESTOR')) -- R07
 );
 
--- 2. Jugadores (subclase)
+-- Jugadores: subclase de Usuario (R.I.02)
 CREATE TABLE Jugadores (
     id_usuario INT NOT NULL,
     fecha_nacimiento DATE NOT NULL,
@@ -32,7 +35,7 @@ CREATE TABLE Jugadores (
         REFERENCES Usuarios(id_usuario) ON DELETE CASCADE
 );
 
--- 3. Gestores (subclase)
+-- Gestores: subclase de Usuario (R.I.03)
 CREATE TABLE Gestores (
     id_usuario INT NOT NULL,
     CONSTRAINT PK_GESTORES PRIMARY KEY (id_usuario),
@@ -40,7 +43,7 @@ CREATE TABLE Gestores (
         REFERENCES Usuarios(id_usuario) ON DELETE CASCADE
 );
 
--- 4. Campos (asociación "alquila" 1:N con Gestor)
+-- Campos: asociación "alquila" 1:N con Gestor; enumerado Estado (R.I.08)
 CREATE TABLE Campos (
     id_campo INT NOT NULL AUTO_INCREMENT,
     ubicacion VARCHAR(150) NOT NULL,
@@ -52,7 +55,7 @@ CREATE TABLE Campos (
         REFERENCES Gestores(id_usuario)
 );
 
--- 5. Equipos
+-- Equipos (R.I.04)
 CREATE TABLE Equipos (
     id_equipo INT NOT NULL AUTO_INCREMENT,
     grupo VARCHAR(50) NOT NULL,
@@ -61,7 +64,7 @@ CREATE TABLE Equipos (
     CONSTRAINT UQ_EQUIPO_GRUPO_TEMP UNIQUE (grupo, temporada) -- R06
 );
 
--- 6. Pertenece_Equipo (asociación N:M "juega en" Jugador - Equipo)
+-- Pertenece_Equipo: asociación N:M "juega en" entre Jugador y Equipo (R.I.04)
 CREATE TABLE Pertenece_Equipo (
     id_jugador INT NOT NULL,
     id_equipo INT NOT NULL,
@@ -72,7 +75,7 @@ CREATE TABLE Pertenece_Equipo (
         REFERENCES Equipos(id_equipo) ON DELETE CASCADE
 );
 
--- 7. Pagos (asociación "realiza" 1:N con Jugador)
+-- Pagos: asociación "realiza" 1:N con Jugador (R.I.07)
 CREATE TABLE Pagos (
     id_pago INT NOT NULL AUTO_INCREMENT,
     importe DECIMAL(8, 2) NOT NULL,
@@ -84,8 +87,9 @@ CREATE TABLE Pagos (
         REFERENCES Jugadores(id_usuario) ON DELETE CASCADE
 );
 
--- 8. Sesiones_Entrenamiento
---    Composición Equipo-Sesión: al borrar el equipo se borran sus sesiones (ON DELETE CASCADE).
+-- Sesiones_Entrenamiento (R.I.05)
+-- Composición "hace" con Equipo: al borrar el equipo se borran sus sesiones.
+-- Asociación "se ubica en" 1:N con Campo.
 CREATE TABLE Sesiones_Entrenamiento (
     id_sesion INT NOT NULL AUTO_INCREMENT,
     fecha_hora_inicio DATETIME NOT NULL,
@@ -100,17 +104,16 @@ CREATE TABLE Sesiones_Entrenamiento (
         REFERENCES Campos(id_campo)
 );
 
--- 9. Participaciones (clase de asociación "entrena" Jugador - SesionEntrenamiento)
+-- Participaciones: clase de asociación de "entrena" entre Jugador y SesionEntrenamiento (R.I.06)
 CREATE TABLE Participaciones (
     id_jugador INT NOT NULL,
     id_sesion INT NOT NULL,
     fecha_acude DATE NOT NULL,
     rendimiento INT NOT NULL,
     CONSTRAINT PK_PARTICIPACIONES PRIMARY KEY (id_jugador, id_sesion),
-    CONSTRAINT CHK_RENDIMIENTO CHECK (rendimiento BETWEEN 0 AND 10), -- R02
+    CONSTRAINT CHK_RENDIMIENTO CHECK (rendimiento BETWEEN 0 AND 10), -- R02 (R.N.02)
     CONSTRAINT FK_PART_JUGADOR FOREIGN KEY (id_jugador)
         REFERENCES Jugadores(id_usuario) ON DELETE CASCADE,
     CONSTRAINT FK_PART_SESION FOREIGN KEY (id_sesion)
         REFERENCES Sesiones_Entrenamiento(id_sesion) ON DELETE CASCADE
 );
-
