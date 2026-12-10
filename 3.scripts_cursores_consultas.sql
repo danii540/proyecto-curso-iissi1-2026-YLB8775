@@ -1,4 +1,12 @@
--- RF-01. Listado de jugadores con su equipo, total pagado y rendimiento medio
+-- =========================================================================
+-- 3. Consultas y cursores (MariaDB)
+-- =========================================================================
+
+-- -------------------------------------------------------------------------
+-- CONSULTA 1   (R.F.01, R.F.02)
+-- ENUNCIADO: Listar todos los jugadores con el grupo y la temporada de su
+-- equipo, el total de dinero que han pagado y su rendimiento medio.
+-- -------------------------------------------------------------------------
 SELECT u.nombre AS jugador,
        e.grupo,
        e.temporada,
@@ -10,7 +18,12 @@ LEFT JOIN Pertenece_Equipo pe ON j.id_usuario = pe.id_jugador
 LEFT JOIN Equipos e ON pe.id_equipo = e.id_equipo
 ORDER BY e.temporada DESC, e.grupo, u.nombre;
 
--- RF-02. Calendario de sesiones con campo, estado del campo y gestor que lo alquila
+-- -------------------------------------------------------------------------
+-- CONSULTA 2   (R.F.03, R.F.04)
+-- ENUNCIADO: Listar las sesiones de entrenamiento por orden de fecha, con el
+-- campo donde se realizan, su estado, el gestor que lo alquila y el equipo
+-- que entrena.
+-- -------------------------------------------------------------------------
 SELECT c.ubicacion AS campo,
        c.estado,
        ug.nombre AS gestor_responsable,
@@ -23,7 +36,11 @@ JOIN Usuarios ug ON c.id_gestor = ug.id_usuario
 JOIN Equipos e ON s.id_equipo = e.id_equipo
 ORDER BY s.fecha_hora_inicio;
 
--- RF-04. Asistencia y rendimiento por sesión
+-- -------------------------------------------------------------------------
+-- CONSULTA 3   (R.F.03, R.I.06)
+-- ENUNCIADO: Listar las participaciones ordenadas por sesión, con el día de la
+-- sesión, el equipo, el jugador, la fecha en que acudió y su rendimiento.
+-- -------------------------------------------------------------------------
 SELECT DATE(s.fecha_hora_inicio) AS dia_sesion,
        e.grupo AS equipo,
        u.nombre AS jugador,
@@ -35,11 +52,16 @@ JOIN Equipos e ON s.id_equipo = e.id_equipo
 JOIN Usuarios u ON pa.id_jugador = u.id_usuario
 ORDER BY s.fecha_hora_inicio, e.grupo, u.nombre;
 
--- RF-03. Informe de morosidad del mes actual (procedimiento con cursor explícito).
--- En MariaDB no hay bloques anónimos ni DBMS_OUTPUT: el cursor va dentro de un
--- procedimiento y el informe se devuelve con un SELECT final.
 DELIMITER //
 
+-- -------------------------------------------------------------------------
+-- PROCEDIMIENTO CON CURSOR PR_INFORME_MOROSIDAD   (R.F.01, R.N.01)
+-- ENUNCIADO: Recorrer con un cursor los jugadores que pertenecen a algún equipo
+-- y no han pagado todavía el mes actual, y mostrar para cada uno su nombre,
+-- su equipo y su teléfono.
+-- (En MariaDB no hay bloques anónimos ni DBMS_OUTPUT: el cursor va dentro de
+-- un procedimiento y el informe se devuelve con un SELECT final.)
+-- -------------------------------------------------------------------------
 CREATE OR REPLACE PROCEDURE PR_INFORME_MOROSIDAD ()
 BEGIN
     DECLARE v_fin BOOLEAN DEFAULT FALSE;
@@ -75,3 +97,7 @@ BEGIN
     SELECT linea AS informe_jugadores_sin_pago_mes_actual FROM tmp_informe_morosos;
     DROP TEMPORARY TABLE tmp_informe_morosos;
 END//
+
+DELIMITER ;
+
+CALL PR_INFORME_MOROSIDAD();
