@@ -755,59 +755,7 @@ La jerarquía `Usuario` → {`Jugador`, `Gestor`} es **completa y disjunta** (R0
 2. **Sin valores nulos.** `fecha_nacimiento` solo existe en `Jugadores`. Con una única tabla para toda la jerarquía quedaría a `NULL` en todos los gestores.
 3. **Atributos comunes en un solo sitio.** `email` es único para todos los usuarios con una sola restricción `UNIQUE`. Con una tabla por cada subclase habría que comprobarlo entre dos tablas.
 
-**Cómo se garantiza R07 en SQL**
-
-* **Disjunta:** el atributo discriminante `tipo_usuario` de `Usuarios` y los triggers `TRG_DISJUNCION_JUGADOR_INS/_UPD` y `TRG_DISJUNCION_GESTOR_INS/_UPD` impiden que un usuario esté en la subclase que no le corresponde. `TRG_TIPO_USUARIO_UPD` impide cambiar el tipo de un usuario ya registrado.
-* **Completa:** los procedimientos `PR_REGISTRAR_JUGADOR` y `PR_REGISTRAR_GESTOR` dan de alta la fila de `Usuarios` y la de su subclase en una misma transacción. MariaDB no admite restricciones diferidas, así que un `INSERT` directo en `Usuarios` sin pasar por estos procedimientos dejaría un usuario sin subclase; por eso las altas de usuarios se hacen siempre mediante los procedimientos.
-* **Coste de la decisión:** `tipo_usuario` repite la información de estar en `Jugadores` o en `Gestores`, y los triggers anteriores son los que mantienen ambas cosas sincronizadas.
-
 ---
-
-## 8. Matriz de trazabilidad MC / SQL
-
-### 8.1. Restricciones del modelo conceptual
-
-| Restricción MC | Descripción | Elemento SQL | Mecanismo |
-| :--- | :--- | :--- | :--- |
-| **R01** | Pago en el mes de la sesión | `TRG_VALIDAR_PARTICIPACION_INS`, `TRG_VALIDAR_PARTICIPACION_UPD`, `FN_TIENE_PAGO_CORRIENTE`, `TRG_SESION_UPD` | Triggers `BEFORE INSERT` / `BEFORE UPDATE` y función |
-| **R02** | `Rendimiento` entre 0 y 10 | `CHK_RENDIMIENTO` | `CHECK` en `Participaciones` |
-| **R03** | El jugador pertenece al equipo de la sesión | `TRG_VALIDAR_PARTICIPACION_INS`, `TRG_VALIDAR_PARTICIPACION_UPD`, `TRG_SESION_UPD` | Triggers `BEFORE INSERT` / `BEFORE UPDATE` |
-| **R04** | Máximo 25 jugadores por equipo | `TRG_MAX_JUGADORES_EQUIPO_INS`, `TRG_MAX_JUGADORES_EQUIPO_UPD` | Triggers en `Pertenece_Equipo` |
-| **R05** | Sesión en un campo activo | `TRG_SESION_INS`, `TRG_SESION_UPD` | Triggers en `Sesiones_Entrenamiento` |
-| **R06** | Grupo y temporada únicos | `UQ_EQUIPO_GRUPO_TEMP` | `UNIQUE` en `Equipos` |
-| **R07** | Jerarquía completa y disjunta | `CHK_TIPO_USUARIO`, `TRG_TIPO_USUARIO_UPD`, `TRG_DISJUNCION_JUGADOR_INS/_UPD`, `TRG_DISJUNCION_GESTOR_INS/_UPD`, `PR_REGISTRAR_JUGADOR`, `PR_REGISTRAR_GESTOR` | `CHECK`, triggers y procedimientos con transacción |
-| **R08** | La sesión termina después de empezar | `CHK_FECHAS_SESION` | `CHECK` en `Sesiones_Entrenamiento` |
-| **R09** | `fechaAcude` es el día de la sesión | `TRG_VALIDAR_PARTICIPACION_INS`, `TRG_VALIDAR_PARTICIPACION_UPD`, `TRG_SESION_UPD` | Triggers |
-| Composición *hace* | Al borrar un equipo se borran sus sesiones | `FK_SESION_EQUIPO ... ON DELETE CASCADE` | Clave ajena |
-| Email único (R.I.01) | Dos usuarios no comparten email | `UQ_USUARIO_EMAIL` | `UNIQUE` en `Usuarios` |
-| Importe positivo (R.I.07) | El importe de un pago es mayor que 0 | `CHK_IMPORTE_PAGO` | `CHECK` en `Pagos` |
-| Enumerado `Estado` (R.I.08) | Solo ACTIVO o INACTIVO | `CHK_ESTADO_CAMPO` | `CHECK` en `Campos` |
-
-### 8.2. Requisitos vs. código SQL
-
-| Requisito | Elementos SQL |
-| :--- | :--- |
-| **R.F.01.** Registrar los pagos de un jugador | Tabla `Pagos`, `CHK_IMPORTE_PAGO`, `FN_TIENE_PAGO_CORRIENTE`, consulta 1 (total pagado), `PR_INFORME_MOROSIDAD` |
-| **R.F.02.** Gestionar los equipos y sus jugadores | Tablas `Equipos` y `Pertenece_Equipo`, `UQ_EQUIPO_GRUPO_TEMP`, `TRG_MAX_JUGADORES_EQUIPO_INS/_UPD`, consulta 1 |
-| **R.F.03.** Registrar sesiones y participaciones | Tablas `Sesiones_Entrenamiento` y `Participaciones`, `PR_REGISTRAR_PARTICIPACION`, `TRG_VALIDAR_PARTICIPACION_INS/_UPD`, `FN_RENDIMIENTO_MEDIO`, consultas 2 y 3 |
-| **R.F.04.** Alquilar campos deportivos | Tabla `Campos`, `CHK_ESTADO_CAMPO`, `TRG_SESION_INS/_UPD`, consulta 2 |
-| **R.N.F. 01.** Contraseñas seguras | `SHA2(p_password, 256)` en `PR_REGISTRAR_JUGADOR` y `PR_REGISTRAR_GESTOR` |
-| **R.N.F. 02.** Control automático de fallos | Todos los `CHECK`, `UNIQUE` y triggers anteriores, que devuelven un error con `SIGNAL SQLSTATE '45000'` |
-
-### 8.3. Consultas, funciones y procedimientos
-
-| Elemento SQL | Script | Enunciado |
-| :--- | :--- | :--- |
-| `FN_TIENE_PAGO_CORRIENTE` | 2 | Dado un jugador y una fecha, devolver 1 si el jugador tiene algún pago en ese mes y año, y 0 si no. |
-| `FN_RENDIMIENTO_MEDIO` | 2 | Dado un jugador, devolver la media de `Rendimiento` de sus participaciones (0 si no tiene ninguna). |
-| `PR_REGISTRAR_JUGADOR` | 2 | Dar de alta a un jugador como Usuario y como Jugador a la vez, o no darlo de alta. |
-| `PR_REGISTRAR_GESTOR` | 2 | Dar de alta a un gestor como Usuario y como Gestor a la vez, o no darlo de alta. |
-| `PR_REGISTRAR_PARTICIPACION` | 2 | Registrar que un jugador acude a una sesión en una fecha y con un rendimiento. |
-| Consulta 1 | 3 | Listar todos los jugadores con el grupo y la temporada de su equipo, el total que han pagado y su rendimiento medio. |
-| Consulta 2 | 3 | Listar las sesiones por orden de fecha, con el campo, su estado, el gestor que lo alquila y el equipo que entrena. |
-| Consulta 3 | 3 | Listar las participaciones por sesión, con el día, el equipo, el jugador, la fecha en que acudió y su rendimiento. |
-| `PR_INFORME_MOROSIDAD` (cursor) | 3 | Mostrar los jugadores con equipo que no han pagado el mes actual, con su equipo y su teléfono. |
-| `PR_EJECUTAR_ESCENARIOS` | 5 | Ejecutar los escenarios del apartado 5.2 y mostrar si cada uno se acepta o qué error devuelve. |
 
 -- fin entregable 3 --
 
