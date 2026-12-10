@@ -1,10 +1,14 @@
+-- =========================================================================
+-- 4. Triggers (MariaDB)
+-- =========================================================================
+
 DELIMITER //
 
--- ---------------------------------------------------------------------
--- R07. Jerarquía Usuario {completa, disjunta}
--- ---------------------------------------------------------------------
-
--- Un usuario no puede cambiar de tipo (pasaría a estar en la subclase equivocada)
+-- -------------------------------------------------------------------------
+-- TRIGGER TRG_TIPO_USUARIO_UPD   (R07, R.I.01)
+-- ENUNCIADO: No permitir cambiar el tipo (JUGADOR o GESTOR) de un usuario
+-- que ya está registrado.
+-- -------------------------------------------------------------------------
 CREATE OR REPLACE TRIGGER TRG_TIPO_USUARIO_UPD
 BEFORE UPDATE ON Usuarios
 FOR EACH ROW
@@ -14,7 +18,11 @@ BEGIN
     END IF;
 END//
 
--- Solo usuarios de tipo JUGADOR pueden estar en Jugadores
+-- -------------------------------------------------------------------------
+-- TRIGGER TRG_DISJUNCION_JUGADOR_INS   (R07, R.I.01)
+-- ENUNCIADO: No permitir añadir a la tabla Jugadores un usuario que no sea de
+-- tipo JUGADOR.
+-- -------------------------------------------------------------------------
 CREATE OR REPLACE TRIGGER TRG_DISJUNCION_JUGADOR_INS
 BEFORE INSERT ON Jugadores
 FOR EACH ROW
@@ -26,6 +34,11 @@ BEGIN
     END IF;
 END//
 
+-- -------------------------------------------------------------------------
+-- TRIGGER TRG_DISJUNCION_JUGADOR_UPD   (R07, R.I.01)
+-- ENUNCIADO: No permitir modificar una fila de Jugadores para que apunte a un
+-- usuario que no sea de tipo JUGADOR.
+-- -------------------------------------------------------------------------
 CREATE OR REPLACE TRIGGER TRG_DISJUNCION_JUGADOR_UPD
 BEFORE UPDATE ON Jugadores
 FOR EACH ROW
@@ -37,7 +50,11 @@ BEGIN
     END IF;
 END//
 
--- Solo usuarios de tipo GESTOR pueden estar en Gestores
+-- -------------------------------------------------------------------------
+-- TRIGGER TRG_DISJUNCION_GESTOR_INS   (R07, R.I.01)
+-- ENUNCIADO: No permitir añadir a la tabla Gestores un usuario que no sea de
+-- tipo GESTOR.
+-- -------------------------------------------------------------------------
 CREATE OR REPLACE TRIGGER TRG_DISJUNCION_GESTOR_INS
 BEFORE INSERT ON Gestores
 FOR EACH ROW
@@ -49,6 +66,11 @@ BEGIN
     END IF;
 END//
 
+-- -------------------------------------------------------------------------
+-- TRIGGER TRG_DISJUNCION_GESTOR_UPD   (R07, R.I.01)
+-- ENUNCIADO: No permitir modificar una fila de Gestores para que apunte a un
+-- usuario que no sea de tipo GESTOR.
+-- -------------------------------------------------------------------------
 CREATE OR REPLACE TRIGGER TRG_DISJUNCION_GESTOR_UPD
 BEFORE UPDATE ON Gestores
 FOR EACH ROW
@@ -60,9 +82,11 @@ BEGIN
     END IF;
 END//
 
--- ---------------------------------------------------------------------
--- R04. Máximo 25 jugadores por equipo (RN-04)
--- ---------------------------------------------------------------------
+-- -------------------------------------------------------------------------
+-- TRIGGER TRG_MAX_JUGADORES_EQUIPO_INS   (R04, R.I.04, R.F.02)
+-- ENUNCIADO: No permitir añadir un jugador a un equipo que ya tiene 25
+-- jugadores.
+-- -------------------------------------------------------------------------
 CREATE OR REPLACE TRIGGER TRG_MAX_JUGADORES_EQUIPO_INS
 BEFORE INSERT ON Pertenece_Equipo
 FOR EACH ROW
@@ -74,6 +98,11 @@ BEGIN
     END IF;
 END//
 
+-- -------------------------------------------------------------------------
+-- TRIGGER TRG_MAX_JUGADORES_EQUIPO_UPD   (R04, R.I.04, R.F.02)
+-- ENUNCIADO: No permitir mover a un jugador desde otro equipo a un equipo que
+-- ya tiene 25 jugadores.
+-- -------------------------------------------------------------------------
 CREATE OR REPLACE TRIGGER TRG_MAX_JUGADORES_EQUIPO_UPD
 BEFORE UPDATE ON Pertenece_Equipo
 FOR EACH ROW
@@ -87,9 +116,11 @@ BEGIN
     END IF;
 END//
 
--- ---------------------------------------------------------------------
--- Sesiones: R05 (campo activo, RN-05) y protección de R01/R03/R09
--- ---------------------------------------------------------------------
+-- -------------------------------------------------------------------------
+-- TRIGGER TRG_SESION_INS   (R05, R.I.08, R.F.04)
+-- ENUNCIADO: No permitir programar una sesión de entrenamiento en un campo
+-- que esté inactivo.
+-- -------------------------------------------------------------------------
 CREATE OR REPLACE TRIGGER TRG_SESION_INS
 BEFORE INSERT ON Sesiones_Entrenamiento
 FOR EACH ROW
@@ -101,6 +132,11 @@ BEGIN
     END IF;
 END//
 
+-- -------------------------------------------------------------------------
+-- TRIGGER TRG_SESION_UPD   (R05; protege R01, R03 y R09)
+-- ENUNCIADO: Al modificar una sesión, no permitir cambiarla a un campo
+-- inactivo, ni cambiar su equipo o su día si ya tiene participaciones.
+-- -------------------------------------------------------------------------
 CREATE OR REPLACE TRIGGER TRG_SESION_UPD
 BEFORE UPDATE ON Sesiones_Entrenamiento
 FOR EACH ROW
@@ -115,8 +151,8 @@ BEGIN
         END IF;
     END IF;
 
-    -- Si la sesión ya tiene participaciones, cambiar su equipo o su día
-    -- podría dejar participaciones que incumplen R01, R03 o R09.
+    -- Cambiar el equipo o el día de una sesión con participaciones podría dejar
+    -- participaciones que incumplen R01, R03 o R09.
     IF NEW.id_equipo <> OLD.id_equipo
        OR DATE(NEW.fecha_hora_inicio) <> DATE(OLD.fecha_hora_inicio) THEN
         SET v_num_part = (SELECT COUNT(*) FROM Participaciones WHERE id_sesion = NEW.id_sesion);
@@ -126,9 +162,12 @@ BEGIN
     END IF;
 END//
 
--- ---------------------------------------------------------------------
--- Participaciones: R09 (fecha de asistencia), R03 (pertenencia), R01 (pago)
--- ---------------------------------------------------------------------
+-- -------------------------------------------------------------------------
+-- TRIGGER TRG_VALIDAR_PARTICIPACION_INS   (R01, R03, R09; R.N.01, R.N.03, R.N.04)
+-- ENUNCIADO: No permitir registrar una participación si la fecha de asistencia
+-- no es el día de la sesión, si el jugador no pertenece al equipo de la sesión
+-- o si no tiene pagado el mes de la sesión.
+-- -------------------------------------------------------------------------
 CREATE OR REPLACE TRIGGER TRG_VALIDAR_PARTICIPACION_INS
 BEFORE INSERT ON Participaciones
 FOR EACH ROW
@@ -147,19 +186,25 @@ BEGIN
         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'R09: La fecha de asistencia debe coincidir con el día de la sesión.';
     END IF;
 
-    -- R03: el jugador pertenece al equipo de la sesión
+    -- R03 (R.N.04): el jugador pertenece al equipo de la sesión
     SET v_pertenece = (SELECT COUNT(*) FROM Pertenece_Equipo
                        WHERE id_jugador = NEW.id_jugador AND id_equipo = v_id_equipo);
     IF v_pertenece = 0 THEN
         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'R03: El jugador no pertenece al equipo de esta sesión de entrenamiento.';
     END IF;
 
-    -- R01: el jugador tiene pagado el mes de la sesión
+    -- R01 (R.N.01 y R.N.03): el jugador tiene pagado el mes de la sesión
     IF FN_TIENE_PAGO_CORRIENTE(NEW.id_jugador, v_fecha_sesion) = 0 THEN
         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'R01: El jugador no tiene pagado el mes de la sesión.';
     END IF;
 END//
 
+-- -------------------------------------------------------------------------
+-- TRIGGER TRG_VALIDAR_PARTICIPACION_UPD   (R01, R03, R09; R.N.01, R.N.03, R.N.04)
+-- ENUNCIADO: Al modificar una participación, comprobar de nuevo que la fecha
+-- de asistencia es el día de la sesión, que el jugador es del equipo de la
+-- sesión y que tiene pagado el mes de la sesión.
+-- -------------------------------------------------------------------------
 CREATE OR REPLACE TRIGGER TRG_VALIDAR_PARTICIPACION_UPD
 BEFORE UPDATE ON Participaciones
 FOR EACH ROW
@@ -187,3 +232,5 @@ BEGIN
         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'R01: El jugador no tiene pagado el mes de la sesión.';
     END IF;
 END//
+
+DELIMITER ;
