@@ -281,11 +281,11 @@ Un jugador no puede participar en una sesión de entrenamiento a la que no perte
 
 | ID Historia | Rol / Actor | Servicio / Acción | Requisito relacionado | Regla de negocio |
 | :--- | :--- | :--- | :--- | :--- |
-| **HU-01** | Gestor | Registrar y consultar los pagos de los jugadores | R.F.01, R.I.09 | R.N.01 |
+| **HU-01** | Gestor | Registrar y consultar los pagos de los jugadores | R.F.01, R.I.07 | R.N.01 |
 | **HU-02** | Gestor | Organizar equipos y asignarles jugadores por grupo y temporada (máximo 25 por equipo) | R.F.02, R.I.04 | - |
-| **HU-03** | Gestor | Registrar sesiones de entrenamiento asociadas a un equipo y a un campo | R.F.03, R.I.05 | R.N.03 |
-| **HU-04** | Gestor | Registrar la asistencia y el rendimiento de cada jugador en las sesiones | R.F.03, R.I.08 | R.N.01, R.N.02, R.N.04 |
-| **HU-05** | Gestor | Alquilar y gestionar los campos deportivos | R.F.04, R.I.10 | - |
+| **HU-03** | Gestor | Registrar sesiones de entrenamiento asociadas a un equipo y a un campo | R.F.03, R.I.05 | R.N.04 |
+| **HU-04** | Gestor | Registrar la asistencia y el rendimiento de cada jugador en las sesiones | R.F.03, R.I.06 | R.N.01, R.N.02, R.N.04 |
+| **HU-05** | Gestor | Alquilar y gestionar los campos deportivos | R.F.04, R.I.8 | - |
 | **HU-06** | Gestor | Gestionar los datos de los usuarios (jugadores y gestor) y sus credenciales | R.I.01, R.I.02, R.I.03 | - |
 
 ## 4.3. Requisitos no funcionales (opcional)
@@ -367,16 +367,17 @@ note for Jugador "R04: un jugador no puede participar en una sesión de un equip
 
 #### Restricciones del modelo
 
-| ID | Contexto | Restricción (lenguaje natural) | Restricción (OCL) |
-|----|----------|--------------------------------|-------------------|
-| R01 | `Participacion` | El jugador debe tener realizado el pago del mes en el que acude a la sesión. | `context Participacion inv R01: self.jugador.pago->exists(p \| p.fecha.month() = self.fechaAcude.month() and p.fecha.year() = self.fechaAcude.year())` |
-| R02 | `Participacion` | El rendimiento debe estar entre 0 y 10. | `context Participacion inv R02: self.Rendimiento >= 0 and self.Rendimiento <= 10` |
-| R03 | `SesionEntrenamiento` | No se puede introducir una sesión si algún jugador no tiene el pago corriente de ese mes. | `context SesionEntrenamiento inv R03: self.participacion->forAll(pa \| pa.jugador.pago->exists(p \| p.fecha.month() = self.fechaHoraInicio.month() and p.fecha.year() = self.fechaHoraInicio.year()))` |
-| R04 | `Participacion` | Un jugador solo puede participar en sesiones de equipos a los que pertenece. | `context Participacion inv R04: self.sesionEntrenamiento.equipo.jugador->includes(self.jugador)` |
-| R05 | `Equipo` | Un equipo no puede tener más de 25 jugadores. | `context Equipo inv R05: self.jugador->size() <= 25` |
-| R06 | `Equipo` | Un equipo se identifica por la pareja (grupo, temporada). | `context Equipo inv R06: Equipo.allInstances()->isUnique(e \| Tuple{g = e.grupo, t = e.temporada})` |
-| R07 | `Usuario` | La especialización en Jugador y Gestor es completa y disjunta. | `{complete, disjoint}` |
-| R08 | `SesionEntrenamiento` | La sesión debe terminar después de empezar (restricción complementaria). | `context SesionEntrenamiento inv R08: self.fechaHoraFin > self.fechaHoraInicio` |
+| ID | Contexto | Restricción (lenguaje natural) | Restricción (OCL) | Requisito |
+|----|----------|--------------------------------|-------------------|-----------|
+| R01 | `Participacion` | El jugador tiene algún pago en el mes de la sesión. | `context Participacion inv R01: self.jugador.pago->exists(p \| p.fecha.month() = self.sesionEntrenamiento.fechaHoraInicio.month() and p.fecha.year() = self.sesionEntrenamiento.fechaHoraInicio.year())` | RN-01 |
+| R02 | `Participacion` | El rendimiento está entre 0 y 10. | `context Participacion inv R02: self.rendimiento >= 0 and self.rendimiento <= 10` | RN-02 |
+| R03 | `Participacion` | El jugador pertenece al equipo de la sesión. | `context Participacion inv R03: self.sesionEntrenamiento.equipo.jugador->includes(self.jugador)` | RN-03 |
+| R04 | `Equipo` | Un equipo no tiene más de 25 jugadores (también expresado en la multiplicidad `0..25`). | `context Equipo inv R04: self.jugador->size() <= 25` | RN-04 |
+| R05 | `SesionEntrenamiento` | La sesión se realiza en un campo activo. | `context SesionEntrenamiento inv R05: self.campo.estado = Estado::activo` | RN-05 |
+| R06 | `Equipo` | No hay dos equipos con el mismo grupo y temporada. | `context Equipo inv R06: Equipo.allInstances()->isUnique(e \| Tuple{g = e.grupo, t = e.temporada})` | RI-04 |
+| R07 | `Usuario` | Todo usuario es Jugador o Gestor, y solo uno de los dos. | `{completa, disjunta}` | RI-01 |
+| R08 | `SesionEntrenamiento` | La sesión termina después de empezar. | `context SesionEntrenamiento inv R08: self.fechaHoraFin > self.fechaHoraInicio` | RI-05 |
+| R09 | `Participacion` | La fecha de asistencia es el día de la sesión. | `context Participacion inv R09: self.fechaAcude = self.sesionEntrenamiento.fechaHoraInicio.date()` | RI-06 |
 
 ---
 
