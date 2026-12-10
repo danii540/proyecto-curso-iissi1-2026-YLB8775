@@ -383,19 +383,27 @@ note for Jugador "R04: un jugador no puede participar en una sesión de un equip
 
 ### 5.2. Escenarios de prueba
 
+Cada escenario se representa con un diagrama de objetos y se ejecuta en SQL con el procedimiento `PR_EJECUTAR_ESCENARIOS` del script `5.script_poblado_tablas.sql`, que usa los mismos datos.
+
+**Datos comunes a todos los escenarios**
+
+* La gestora **Marta Gómez** alquila el **Polideportivo Norte** (activo) y el **Campo Municipal Sur** (inactivo).
+* **Lucas Martín** y **Ana Ruiz** juegan en **Alevín A** (temporada 2026/2027). **Pablo Díaz** juega en **Cadete B** (2026/2027).
+* Pagos: Lucas, 45 € el 02/11/2026; Ana, 45 € el 03/10/2026; Pablo, 50 € el 05/11/2026.
+* Alevín A tiene dos sesiones en el Polideportivo Norte: el 10/11/2026 y el 17/11/2026, ambas de 17:00 a 18:30.
+
+---
+
 #### Escenario 1: Participación válida (caso correcto)
 
-**Descripción:** el gestor Marta alquila el campo "Polideportivo Norte" (activo). El jugador Lucas pertenece al equipo Alevín A y pagó en noviembre. Se registra una sesión del equipo en ese campo y Lucas participa con un rendimiento de 8.
-
-- **Precondiciones:** Lucas pertenece a Alevín A y tiene un pago con fecha de noviembre de 2026.
-- **Acción:** registrar la sesión del 10/11/2026 y la participación de Lucas.
-- **Resultado esperado:** operación aceptada, se cumplen R01–R05.
+* **Acción:** registrar que Lucas acude a la sesión del 10/11/2026 con un `Rendimiento` de 8.
+* **Resultado esperado:** se acepta. Lucas tiene pagado noviembre (R01), el rendimiento está entre 0 y 10 (R02), Lucas juega en Alevín A (R03), el campo está activo (R05) y acude el mismo día de la sesión (R09).
 
 ```mermaid
 classDiagram
 direction LR
 class g1["g1 : Gestor"] {
-  nombre = Marta Ruiz
+  nombre = Marta Gómez
   telefono = 600111222
 }
 class c1["c1 : Campo"] {
@@ -403,27 +411,27 @@ class c1["c1 : Campo"] {
   estado = activo
 }
 class eq1["eq1 : Equipo"] {
-  grupo = Alevin A
-  temporada = 2026/27
+  grupo = Alevín A
+  temporada = 2026/2027
 }
 class j1["j1 : Jugador"] {
-  nombre = Lucas Gil
-  fechaNacimiento = 2015-04-12
+  nombre = Lucas Martín
+  fechaNacimiento = 2015-05-12
 }
 class pg1["pg1 : Pago"] {
-  importe = 30.00
+  importe = 45.00
   fecha = 2026-11-02
 }
 class s1["s1 : SesionEntrenamiento"] {
-  fechaHoraInicio = 2026-11-10 18h00
-  fechaHoraFin = 2026-11-10 19h30
+  fechaHoraInicio = 2026-11-10 17:00
+  fechaHoraFin = 2026-11-10 18:30
 }
 class p1["p1 : Participacion"] {
   fechaAcude = 2026-11-10
   Rendimiento = 8
 }
 g1 -- c1 : alquila
-eq1 -- j1 : juega en
+j1 -- eq1 : juega en
 j1 -- pg1 : realiza
 eq1 *-- s1 : hace
 s1 -- c1 : se ubica en
@@ -432,206 +440,240 @@ p1 .. j1
 p1 .. s1
 ```
 
-#### Escenario 2: Jugador sin pago del mes (viola R01 y R03)
+---
 
-**Descripción:** la jugadora Ana solo tiene un pago de octubre y se intenta registrar su participación en una sesión de noviembre.
+#### Escenario 2: Jugadora sin el pago del mes (viola R01)
 
-- **Precondiciones:** Ana pertenece a Alevín A; su último pago es del 03/10/2026.
-- **Acción:** registrar la sesión del 10/11/2026 con la participación de Ana.
-- **Resultado esperado:** operación **rechazada** (R01 y R03).
+* **Acción:** registrar que Ana acude a la sesión del 10/11/2026 con un `Rendimiento` de 7.
+* **Resultado esperado:** se rechaza. El último pago de Ana es de octubre y la sesión es de noviembre (R.N.01 y R.N.03).
 
 ```mermaid
 classDiagram
 direction LR
 class eq1["eq1 : Equipo"] {
-  grupo = Alevin A
-  temporada = 2026/27
+  grupo = Alevín A
+  temporada = 2026/2027
 }
 class j2["j2 : Jugador"] {
-  nombre = Ana Soto
+  nombre = Ana Ruiz
+  fechaNacimiento = 2015-08-20
 }
 class pg2["pg2 : Pago"] {
-  importe = 30.00
+  importe = 45.00
   fecha = 2026-10-03
 }
 class s1["s1 : SesionEntrenamiento"] {
-  fechaHoraInicio = 2026-11-10 18h00
-  fechaHoraFin = 2026-11-10 19h30
+  fechaHoraInicio = 2026-11-10 17:00
+  fechaHoraFin = 2026-11-10 18:30
 }
 class p2["p2 : Participacion"] {
   fechaAcude = 2026-11-10
   Rendimiento = 7
 }
-eq1 -- j2 : juega en
+j2 -- eq1 : juega en
 j2 -- pg2 : realiza
 eq1 *-- s1 : hace
 p2 .. j2
 p2 .. s1
-note for p2 "INVALIDA: no existe pago de noviembre (R01, R03)"
+note for p2 "INVÁLIDA: no hay pago de noviembre (R01)"
 ```
+
+---
 
 #### Escenario 3: Rendimiento fuera de rango (viola R02)
 
-**Descripción:** se intenta guardar un rendimiento de 11 para Lucas.
-
-- **Precondiciones:** Lucas pertenece al equipo y tiene el pago de noviembre.
-- **Acción:** registrar la participación con `Rendimiento = 11`.
-- **Resultado esperado:** operación **rechazada** (R02). Con valores como 0, 5 o 10 se aceptaría.
+* **Acción:** registrar que Lucas acude a la sesión del 17/11/2026 con un `Rendimiento` de 11.
+* **Resultado esperado:** se rechaza (R.N.02). Con un valor de 0, 5 o 10 se aceptaría.
 
 ```mermaid
 classDiagram
 direction LR
 class j1["j1 : Jugador"] {
-  nombre = Lucas Gil
+  nombre = Lucas Martín
 }
-class s1["s1 : SesionEntrenamiento"] {
-  fechaHoraInicio = 2026-11-10 18h00
+class s2["s2 : SesionEntrenamiento"] {
+  fechaHoraInicio = 2026-11-17 17:00
+  fechaHoraFin = 2026-11-17 18:30
 }
 class p3["p3 : Participacion"] {
-  fechaAcude = 2026-11-10
+  fechaAcude = 2026-11-17
   Rendimiento = 11
 }
 p3 .. j1
-p3 .. s1
-note for p3 "INVALIDA: Rendimiento fuera de 0..10 (R02)"
+p3 .. s2
+note for p3 "INVÁLIDA: Rendimiento fuera de 0..10 (R02)"
 ```
 
-#### Escenario 4: Jugador de otro equipo (viola R04)
+---
 
-**Descripción:** Pablo pertenece al equipo Cadete B, pero se intenta registrar su participación en una sesión de Alevín A.
+#### Escenario 4: Jugador de otro equipo (viola R03)
 
-- **Precondiciones:** Pablo tiene el pago de noviembre pero no pertenece a Alevín A.
-- **Acción:** registrar la participación de Pablo en la sesión `s1`.
-- **Resultado esperado:** operación **rechazada** (R04).
+* **Acción:** registrar que Pablo (Cadete B) acude a la sesión de Alevín A del 10/11/2026 con un `Rendimiento` de 9.
+* **Resultado esperado:** se rechaza (R.N.04), aunque Pablo tiene pagado noviembre.
 
 ```mermaid
 classDiagram
 direction LR
 class eq1["eq1 : Equipo"] {
-  grupo = Alevin A
-  temporada = 2026/27
+  grupo = Alevín A
+  temporada = 2026/2027
 }
 class eq2["eq2 : Equipo"] {
   grupo = Cadete B
-  temporada = 2026/27
+  temporada = 2026/2027
 }
 class j3["j3 : Jugador"] {
-  nombre = Pablo Ruiz
+  nombre = Pablo Díaz
+  fechaNacimiento = 2011-02-10
+}
+class pg3["pg3 : Pago"] {
+  importe = 50.00
+  fecha = 2026-11-05
 }
 class s1["s1 : SesionEntrenamiento"] {
-  fechaHoraInicio = 2026-11-10 18h00
+  fechaHoraInicio = 2026-11-10 17:00
+  fechaHoraFin = 2026-11-10 18:30
 }
 class p4["p4 : Participacion"] {
   fechaAcude = 2026-11-10
-  Rendimiento = 6
+  Rendimiento = 9
 }
-eq2 -- j3 : juega en
+j3 -- eq2 : juega en
+j3 -- pg3 : realiza
 eq1 *-- s1 : hace
 p4 .. j3
 p4 .. s1
-note for p4 "INVALIDA: j3 no pertenece a eq1 (R04)"
+note for p4 "INVÁLIDA: j3 no juega en eq1 (R03)"
 ```
 
-#### Escenario 5: Equipo completo (viola el máximo de 25 jugadores)
+---
 
-**Descripción:** el equipo Infantil A ya tiene 25 jugadores y se intenta asignar un jugador número 26.
+#### Escenario 5: Equipo completo (viola R04)
 
-- **Precondiciones:** `eq3` tiene 25 jugadores asociados.
-- **Acción:** asociar al jugador `j26` con `eq3`.
-- **Resultado esperado:** operación **rechazada** (R05).
+* **Precondición:** el equipo Infantil A (2026/2027) ya tiene 25 jugadores.
+* **Acción:** añadir a Infantil A un jugador número 26.
+* **Resultado esperado:** se rechaza (R.I.04 y R.F.02).
 
 ```mermaid
 classDiagram
 direction LR
 class eq3["eq3 : Equipo"] {
   grupo = Infantil A
-  temporada = 2026/27
+  temporada = 2026/2027
 }
-class j1_25["j1..j25 : Jugador (25 instancias)"]
+class j1_25["j1..j25 : Jugador"] {
+  25 instancias
+}
 class j26["j26 : Jugador"] {
-  nombre = Iker Mora
+  nombre = Jugador Infantil 26
 }
-eq3 -- j1_25 : juega en
-eq3 -- j26 : juega en
-note for j26 "INVALIDA: superaria el maximo de 25 (R05)"
+j1_25 -- eq3 : juega en
+j26 -- eq3 : juega en
+note for j26 "INVÁLIDO: sería el jugador 26 (R04)"
 ```
+
+---
+
+#### Escenario 6: Sesión en un campo inactivo (viola R05)
+
+* **Acción:** programar una sesión de Alevín A el 24/11/2026, de 17:00 a 18:30, en el Campo Municipal Sur.
+* **Resultado esperado:** se rechaza, porque el campo está inactivo (R.I.08).
+
+```mermaid
+classDiagram
+direction LR
+class g1["g1 : Gestor"] {
+  nombre = Marta Gómez
+}
+class c2["c2 : Campo"] {
+  ubicacion = Campo Municipal Sur
+  estado = inactivo
+}
+class eq1["eq1 : Equipo"] {
+  grupo = Alevín A
+  temporada = 2026/2027
+}
+class s3["s3 : SesionEntrenamiento"] {
+  fechaHoraInicio = 2026-11-24 17:00
+  fechaHoraFin = 2026-11-24 18:30
+}
+g1 -- c2 : alquila
+eq1 *-- s3 : hace
+s3 -- c2 : se ubica en
+note for s3 "INVÁLIDA: el campo está inactivo (R05)"
+```
+
+---
+
+#### Escenarios adicionales
+
+Estos escenarios no llevan diagrama de objetos; se comprueban en el mismo procedimiento `PR_EJECUTAR_ESCENARIOS`.
+
+| Escenario | Restricción | Acción | Resultado esperado |
+| :--- | :--- | :--- | :--- |
+| 7 | R06 | Crear otro equipo "Alevín A" en la temporada 2026/2027 | Rechazado |
+| 8 | R07 | Cambiar a Lucas de tipo JUGADOR a GESTOR | Rechazado |
+| 9 | R08 | Programar una sesión de 19:00 a 18:00 | Rechazado |
+| 10 | R09 | Registrar a Lucas en la sesión del 17/11 con `fechaAcude` 18/11 | Rechazado |
+| 11 | R04 | Mover a Pablo a Infantil A, que ya tiene 25 jugadores | Rechazado |
+| 12 | R01, R03 | Cambiar de equipo la sesión del 10/11, que ya tiene participaciones | Rechazado |
 
 ---
 
 ## 6. Matrices de trazabilidad
 
-Matriz entre los elementos del modelo conceptual y los requisitos. Por legibilidad se divide en tres tablas (entidades, asociaciones y restricciones) con las mismas filas.
-
-> Los requisitos de información están numerados RI-01…RI-05, RI-08, RI-09 y RI-10, tal como aparecen en el catálogo.
+Las matrices relacionan los requisitos de información y las reglas de negocio (filas) con los elementos del modelo conceptual (columnas). Por legibilidad se dividen en tres tablas con las mismas filas.
 
 ### 6.1. Requisitos vs. entidades
 
-| | Usuario | Jugador | Gestor | Equipo | Pago | SesionEntrenamiento | Participación | Campo | Estado |
-|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
-| **RF-01** | | X | | | X | | | | |
-| **RF-02** | | X | | X | | | | | |
-| **RF-03** | | X | | X | X | X | X | X | |
-| **RF-04** | | | X | | | | | X | X |
-| **RI-01** | X | X | X | | | | | | |
-| **RI-02** | X | X | | X | X | X | X | | |
-| **RI-03** | X | | X | | | | | X | |
-| **RI-04** | | X | | X | | | | | |
-| **RI-05** | | X | | X | | X | X | X | |
-| **RI-08** | | X | | | | X | X | | |
-| **RI-09** | | X | | | X | | | | |
-| **RI-10** | | | X | | | | | X | X |
-| **RN-01** | | X | | | X | X | X | | |
-| **RN-02** | | | | | | | X | | |
-| **RN-03** | | X | | | X | X | | | |
-| **RN-04** | | X | | X | | X | X | | |
-| **RNF-01** | X | | | | | | | | |
-| **RNF-02** | | | | X | | | X | | |
+| | Usuario | Jugador | Gestor | Equipo | Pago | SesionEntrenamiento | Participacion | Campo | Estado |
+| :--- | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: |
+| **R.I.01** | X | X | X | | | | | | |
+| **R.I.02** | X | X | | | | | | | |
+| **R.I.03** | | | X | | | | | X | |
+| **R.I.04** | | X | | X | | | | | |
+| **R.I.05** | | | | X | | X | X | X | |
+| **R.I.06** | | X | | | | X | X | | |
+| **R.I.07** | | X | | | X | | | | |
+| **R.I.08** | | | X | | | | | X | X |
+| **R.N.01** | | X | | | X | | X | | |
+| **R.N.02** | | | | | | | X | | |
+| **R.N.03** | | X | | | X | X | X | | |
+| **R.N.04** | | X | | X | | X | X | | |
 
 ### 6.2. Requisitos vs. asociaciones
 
-| | Generalización Usuario | realiza (Jugador–Pago) | juega en (Jugador–Equipo) | hace (Equipo–Sesión) | entrena (Jugador–Sesión) | alquila (Gestor–Campo) | se ubica en (Sesión–Campo) |
-|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
-| **RF-01** | | X | | | | | |
-| **RF-02** | | | X | | | | |
-| **RF-03** | | X | X | X | X | | X |
-| **RF-04** | | | | | | X | |
-| **RI-01** | X | | | | | | |
-| **RI-02** | X | X | X | | X | | |
-| **RI-03** | X | | | | | X | |
-| **RI-04** | | | X | | | | |
-| **RI-05** | | | | X | X | | X |
-| **RI-08** | | | | | X | | |
-| **RI-09** | | X | | | | | |
-| **RI-10** | | | | | | X | |
-| **RN-01** | | X | | | X | | |
-| **RN-02** | | | | | X | | |
-| **RN-03** | | X | | | X | | |
-| **RN-04** | | | X | X | X | | |
-| **RNF-01** | | | | | | | |
-| **RNF-02** | | | | | | | |
+| | Generalización Usuario | juega en (Jugador–Equipo) | realiza (Jugador–Pago) | hace (Equipo–SesionEntrenamiento) | entrena (Jugador–SesionEntrenamiento) | alquila (Gestor–Campo) | se ubica en (SesionEntrenamiento–Campo) |
+| :--- | :-: | :-: | :-: | :-: | :-: | :-: | :-: |
+| **R.I.01** | X | | | | | | |
+| **R.I.02** | X | | | | | | |
+| **R.I.03** | X | | | | | X | |
+| **R.I.04** | | X | | | | | |
+| **R.I.05** | | | | X | X | | X |
+| **R.I.06** | | | | | X | | |
+| **R.I.07** | | | X | | | | |
+| **R.I.08** | | | | | | X | |
+| **R.N.01** | | | X | | X | | |
+| **R.N.02** | | | | | X | | |
+| **R.N.03** | | | X | X | X | | |
+| **R.N.04** | | X | | X | X | | |
 
 ### 6.3. Requisitos vs. restricciones
 
-| | R01 Pago mensual | R02 Rango rendimiento | R03 Pago corriente | R04 Pertenencia al equipo | R05 Máx. 25 jugadores | R07 Completa y disjunta |
-|---|:-:|:-:|:-:|:-:|:-:|:-:|
-| **RF-01** | X | | | | | |
-| **RF-02** | | | | | X | |
-| **RF-03** | X | X | X | X | | |
-| **RF-04** | | | | | | |
-| **RI-01** | | | | | | X |
-| **RI-02** | | | | | | |
-| **RI-03** | | | | | | |
-| **RI-04** | | | | | X | |
-| **RI-05** | | | X | | | |
-| **RI-08** | X | X | | X | | |
-| **RI-09** | X | | | | | |
-| **RI-10** | | | | | | |
-| **RN-01** | X | | | | | |
-| **RN-02** | | X | | | | |
-| **RN-03** | | | X | | | |
-| **RN-04** | | | | X | | |
-| **RNF-01** | | | | | | |
-| **RNF-02** | | X | | | X | |
+| | R01 | R02 | R03 | R04 | R05 | R06 | R07 | R08 | R09 |
+| :--- | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: |
+| **R.I.01** | | | | | | | X | | |
+| **R.I.02** | | | | | | | | | |
+| **R.I.03** | | | | | | | | | |
+| **R.I.04** | | | | X | | X | | | |
+| **R.I.05** | | | | | | | | X | |
+| **R.I.06** | | X | | | | | | | X |
+| **R.I.07** | X | | | | | | | | |
+| **R.I.08** | | | | | X | | | | |
+| **R.N.01** | X | | | | | | | | |
+| **R.N.02** | | X | | | | | | | |
+| **R.N.03** | X | | | | | | | | |
+| **R.N.04** | | | X | | | | | | |
 
 -- fin entregable 2 --
 
@@ -639,64 +681,140 @@ Matriz entre los elementos del modelo conceptual y los requisitos. Por legibilid
 
 ### 7.1. Relaciones obtenidas al aplicar la transformación del modelo conceptual
 
-A partir de las reglas de transformación del Modelo Conceptual (MC) al Modelo Relacional, se obtienen las siguientes tablas normalizadas en Tercera Forma Normal (3FN):
+Notación: `PK` clave primaria, `AK` clave alternativa, `FK(atributo)/Relación` clave ajena.
 
-* **Usuarios** (<u>id_usuario</u>, email, password, nombre, telefono, tipo_usuario)
-  * `email`: `UNIQUE`, `NOT NULL` (clave alternativa).
-  * `tipo_usuario`: `CHECK (tipo_usuario IN ('JUGADOR', 'GESTOR'))`.
-* **Jugadores** (<u>id_usuario</u>, fecha_nacimiento)
-  * `id_usuario`: `FOREIGN KEY` → `Usuarios(id_usuario)` `ON DELETE CASCADE`.
-* **Gestores** (<u>id_usuario</u>)
-  * `id_usuario`: `FOREIGN KEY` → `Usuarios(id_usuario)` `ON DELETE CASCADE`.
-* **Campos** (<u>id_campo</u>, ubicacion, estado, id_gestor)
-  * `estado`: `CHECK (estado IN ('ACTIVO', 'INACTIVO'))`.
-  * `id_gestor`: `FOREIGN KEY` → `Gestores(id_usuario)` (representa la asociación *alquila* 1:N).
-* **Equipos** (<u>id_equipo</u>, grupo, temporada)
-  * `(grupo, temporada)`: `UNIQUE` (clave alternativa que garantiza la unicidad del equipo, **R06**).
-* **Pertenece_Equipo** (<u>id_jugador, id_equipo</u>)
-  * `id_jugador`: `FOREIGN KEY` → `Jugadores(id_usuario)` `ON DELETE CASCADE`.
-  * `id_equipo`: `FOREIGN KEY` → `Equipos(id_equipo)` `ON DELETE CASCADE`.
-* **Pagos** (<u>id_pago</u>, importe, fecha, id_jugador)
-  * `importe`: `CHECK (importe > 0)`.
-  * `id_jugador`: `FOREIGN KEY` → `Jugadores(id_usuario)` `ON DELETE CASCADE`.
-* **Sesiones_Entrenamiento** (<u>id_sesion</u>, fecha_hora_inicio, fecha_hora_fin, id_equipo, id_campo)
-  * `id_equipo`: `FOREIGN KEY` → `Equipos(id_equipo)`.
-  * `id_campo`: `FOREIGN KEY` → `Campos(id_campo)`.
-* **Participaciones** (<u>id_jugador, id_sesion</u>, fecha_acude, rendimiento)
-  * `id_jugador`: `FOREIGN KEY` → `Jugadores(id_usuario)`.
-  * `id_sesion`: `FOREIGN KEY` → `Sesiones_Entrenamiento(id_sesion)` `ON DELETE CASCADE`.
-  * `rendimiento`: `CHECK (rendimiento >= 0 AND rendimiento <= 10)`.
+**Usuarios**(id_usuario, email, password, nombre, telefono, tipo_usuario)
+* PK(id_usuario)
+* AK(email)
+* tipo_usuario ∈ {JUGADOR, GESTOR}
+
+**Jugadores**(id_usuario, fecha_nacimiento)
+* PK(id_usuario)
+* FK(id_usuario)/Usuarios
+
+**Gestores**(id_usuario)
+* PK(id_usuario)
+* FK(id_usuario)/Usuarios
+
+**Campos**(id_campo, ubicacion, estado, id_gestor)
+* PK(id_campo)
+* FK(id_gestor)/Gestores — asociación *alquila* (1:N)
+* estado ∈ {ACTIVO, INACTIVO}
+
+**Equipos**(id_equipo, grupo, temporada)
+* PK(id_equipo)
+* AK(grupo, temporada) — R06
+
+**Pertenece_Equipo**(id_jugador, id_equipo)
+* PK(id_jugador, id_equipo)
+* FK(id_jugador)/Jugadores
+* FK(id_equipo)/Equipos
+* Asociación *juega en* (N:M)
+
+**Pagos**(id_pago, importe, fecha, id_jugador)
+* PK(id_pago)
+* FK(id_jugador)/Jugadores — asociación *realiza* (1:N)
+* importe > 0
+
+**Sesiones_Entrenamiento**(id_sesion, fecha_hora_inicio, fecha_hora_fin, id_equipo, id_campo)
+* PK(id_sesion)
+* FK(id_equipo)/Equipos — composición *hace* (1:N, borrado en cascada)
+* FK(id_campo)/Campos — asociación *se ubica en* (1:N)
+* fecha_hora_fin > fecha_hora_inicio — R08
+
+**Participaciones**(id_jugador, id_sesion, fecha_acude, rendimiento)
+* PK(id_jugador, id_sesion)
+* FK(id_jugador)/Jugadores
+* FK(id_sesion)/Sesiones_Entrenamiento
+* Clase de asociación *entrena* (N:M)
+* 0 ≤ rendimiento ≤ 10 — R02
+
+**Correspondencia de nombres entre el modelo conceptual y el relacional**
+
+| Modelo conceptual | Modelo relacional |
+| :--- | :--- |
+| `contraseña` | `password` |
+| `fechaNacimiento` | `fecha_nacimiento` |
+| `fechaHoraInicio`, `fechaHoraFin` | `fecha_hora_inicio`, `fecha_hora_fin` |
+| `fechaAcude` | `fecha_acude` |
+| `Rendimiento` | `rendimiento` |
+| Enumerado `Estado` {activo, inactivo} | `estado` con `CHECK` {ACTIVO, INACTIVO} |
+
+**Decisiones de diseño**
+
+* **Claves de las relaciones N:M.** En `Pertenece_Equipo` y `Participaciones` la pareja de claves ajenas es la clave primaria, en lugar de añadir un identificador artificial con la pareja como AK. Ambas opciones son equivalentes; elegimos la compuesta porque ninguna otra tabla referencia a estas dos.
+* **Enumerado `Estado`.** Al tener solo dos valores fijos, se transforma en un atributo con una restricción `CHECK` en lugar de en una tabla aparte.
+* **Borrado en cascada.** Al borrar un usuario se borran sus datos de jugador o gestor, sus pagos, sus pertenencias a equipos y sus participaciones. Al borrar un equipo se borran sus sesiones (composición *hace*) y, con ellas, sus participaciones. No se puede borrar un gestor que tenga campos ni un campo que tenga sesiones.
+* **3FN.** Todos los atributos son atómicos, no hay dependencias parciales de la clave en las tablas con clave compuesta y ningún atributo no clave depende de otro atributo no clave.
 
 ### 7.2. Justificación de la estrategia de transformación de jerarquías
 
-En el modelo conceptual se identifica una jerarquía de especialización **completa y disjunta** (`{complete, disjoint}`, **R07**) en la que la superclase `Usuario` se especializa en `Jugador` y `Gestor`.
+La jerarquía `Usuario` → {`Jugador`, `Gestor`} es **completa y disjunta** (R07, R.I.01). Hemos elegido la estrategia de **una relación para cada clase de la jerarquía** (`Usuarios`, `Jugadores` y `Gestores`) por estos motivos:
 
-Para su paso al modelo relacional se ha seleccionado la **estrategia de tabla para la superclase y tablas para cada subclase (Opción A / Relación por clase)** por los siguientes motivos:
+1. **Claves ajenas por rol.** Cada subclase tiene asociaciones propias: `Jugador` con pagos, equipos y participaciones, y `Gestor` con campos. Al tener tablas separadas, las claves ajenas apuntan a `Jugadores` o a `Gestores`, y la propia estructura impide, por ejemplo, que un gestor juegue en un equipo o que un jugador alquile un campo.
+2. **Sin valores nulos.** `fecha_nacimiento` solo existe en `Jugadores`. Con una única tabla para toda la jerarquía quedaría a `NULL` en todos los gestores.
+3. **Atributos comunes en un solo sitio.** `email` es único para todos los usuarios con una sola restricción `UNIQUE`. Con una tabla por cada subclase habría que comprobarlo entre dos tablas.
 
-1. **Integridad referencial por rol:** Tanto `Jugador` como `Gestor` mantienen asociaciones exclusivas en el dominio (`Jugador` con `Pagos`, `Equipos` y `Participaciones`; `Gestor` con `Campos`). Separar las subclases permite definir claves ajenas específicas a cada tabla hija, impidiendo a nivel estructural que un gestor pueda ser inscrito en un equipo o que un jugador alquile un campo.
-2. **Ausencia de valores nulos:** Evita almacenar atributos exclusivos de una subclase (como `fecha_nacimiento`) con valores `NULL` en las filas correspondientes al otro perfil.
-3. **Garantía de disyunción y completitud:** Mediante el atributo discriminante `tipo_usuario` en `Usuarios`, los triggers de validación (`TRG_DISJUNCION_JUGADOR` y `TRG_DISJUNCION_GESTOR`) y los procedimientos de alta (`PR_REGISTRAR_JUGADOR` y `PR_REGISTRAR_GESTOR`), se asegura que todo usuario pertenezca exactamente a una de las dos subclases.
+**Cómo se garantiza R07 en SQL**
+
+* **Disjunta:** el atributo discriminante `tipo_usuario` de `Usuarios` y los triggers `TRG_DISJUNCION_JUGADOR_INS/_UPD` y `TRG_DISJUNCION_GESTOR_INS/_UPD` impiden que un usuario esté en la subclase que no le corresponde. `TRG_TIPO_USUARIO_UPD` impide cambiar el tipo de un usuario ya registrado.
+* **Completa:** los procedimientos `PR_REGISTRAR_JUGADOR` y `PR_REGISTRAR_GESTOR` dan de alta la fila de `Usuarios` y la de su subclase en una misma transacción. MariaDB no admite restricciones diferidas, así que un `INSERT` directo en `Usuarios` sin pasar por estos procedimientos dejaría un usuario sin subclase; por eso las altas de usuarios se hacen siempre mediante los procedimientos.
+* **Coste de la decisión:** `tipo_usuario` repite la información de estar en `Jugadores` o en `Gestores`, y los triggers anteriores son los que mantienen ambas cosas sincronizadas.
 
 ---
 
 ## 8. Matriz de trazabilidad MC / SQL
 
-| ID Restricción MC | Descripción de la restricción | Elemento SQL que la implementa | Tipo de mecanismo |
+### 8.1. Restricciones del modelo conceptual
+
+| Restricción MC | Descripción | Elemento SQL | Mecanismo |
 | :--- | :--- | :--- | :--- |
-| **R01** | El jugador debe tener realizado el pago del mes en el que acude a la sesión. | `TRG_VALIDAR_PARTICIPACION` + `FN_TIENE_PAGO_CORRIENTE` | Trigger (`BEFORE INSERT OR UPDATE`) y Función |
-| **R02** | El rendimiento debe estar entre 0 y 10. | `CHK_RENDIMIENTO` | Restricción `CHECK` en `Participaciones` |
-| **R03** | No se puede registrar participación si el jugador no tiene el pago corriente del mes de la sesión. | `TRG_VALIDAR_PARTICIPACION` + `FN_TIENE_PAGO_CORRIENTE` | Trigger (`BEFORE INSERT OR UPDATE`) y Función |
-| **R04** | Un jugador solo puede participar en sesiones de equipos a los que pertenece. | `TRG_VALIDAR_PARTICIPACION` | Trigger (`BEFORE INSERT OR UPDATE`) |
-| **R05** | Un equipo no puede tener más de 25 jugadores. | `TRG_MAX_JUGADORES_EQUIPO` | Trigger (`BEFORE INSERT` en `Pertenece_Equipo`) |
-| **R06** | Un equipo se identifica de forma única por `(grupo, temporada)`. | `UQ_EQUIPO_GRUPO_TEMP` | Restricción `UNIQUE` en `Equipos` |
-| **R07** | La especialización de `Usuario` en `Jugador` y `Gestor` es completa y disjunta. | `CHK_TIPO_USUARIO`, `TRG_DISJUNCION_JUGADOR`, `TRG_DISJUNCION_GESTOR` | `CHECK` + Triggers en subclases |
-| **R08** | La sesión debe terminar después de empezar (`fechaHoraFin > fechaHoraInicio`). | `CHK_FECHAS_SESION` | Restricción `CHECK` en `Sesiones_Entrenamiento` |
-| **Extra** | Solo se pueden programar sesiones en campos con estado `'ACTIVO'`. | `TRG_CAMPO_ACTIVO` | Trigger (`BEFORE INSERT OR UPDATE` en `Sesiones_Entrenamiento`) |
+| **R01** | Pago en el mes de la sesión | `TRG_VALIDAR_PARTICIPACION_INS`, `TRG_VALIDAR_PARTICIPACION_UPD`, `FN_TIENE_PAGO_CORRIENTE`, `TRG_SESION_UPD` | Triggers `BEFORE INSERT` / `BEFORE UPDATE` y función |
+| **R02** | `Rendimiento` entre 0 y 10 | `CHK_RENDIMIENTO` | `CHECK` en `Participaciones` |
+| **R03** | El jugador pertenece al equipo de la sesión | `TRG_VALIDAR_PARTICIPACION_INS`, `TRG_VALIDAR_PARTICIPACION_UPD`, `TRG_SESION_UPD` | Triggers `BEFORE INSERT` / `BEFORE UPDATE` |
+| **R04** | Máximo 25 jugadores por equipo | `TRG_MAX_JUGADORES_EQUIPO_INS`, `TRG_MAX_JUGADORES_EQUIPO_UPD` | Triggers en `Pertenece_Equipo` |
+| **R05** | Sesión en un campo activo | `TRG_SESION_INS`, `TRG_SESION_UPD` | Triggers en `Sesiones_Entrenamiento` |
+| **R06** | Grupo y temporada únicos | `UQ_EQUIPO_GRUPO_TEMP` | `UNIQUE` en `Equipos` |
+| **R07** | Jerarquía completa y disjunta | `CHK_TIPO_USUARIO`, `TRG_TIPO_USUARIO_UPD`, `TRG_DISJUNCION_JUGADOR_INS/_UPD`, `TRG_DISJUNCION_GESTOR_INS/_UPD`, `PR_REGISTRAR_JUGADOR`, `PR_REGISTRAR_GESTOR` | `CHECK`, triggers y procedimientos con transacción |
+| **R08** | La sesión termina después de empezar | `CHK_FECHAS_SESION` | `CHECK` en `Sesiones_Entrenamiento` |
+| **R09** | `fechaAcude` es el día de la sesión | `TRG_VALIDAR_PARTICIPACION_INS`, `TRG_VALIDAR_PARTICIPACION_UPD`, `TRG_SESION_UPD` | Triggers |
+| Composición *hace* | Al borrar un equipo se borran sus sesiones | `FK_SESION_EQUIPO ... ON DELETE CASCADE` | Clave ajena |
+| Email único (R.I.01) | Dos usuarios no comparten email | `UQ_USUARIO_EMAIL` | `UNIQUE` en `Usuarios` |
+| Importe positivo (R.I.07) | El importe de un pago es mayor que 0 | `CHK_IMPORTE_PAGO` | `CHECK` en `Pagos` |
+| Enumerado `Estado` (R.I.08) | Solo ACTIVO o INACTIVO | `CHK_ESTADO_CAMPO` | `CHECK` en `Campos` |
 
+### 8.2. Requisitos vs. código SQL
 
+| Requisito | Elementos SQL |
+| :--- | :--- |
+| **R.F.01.** Registrar los pagos de un jugador | Tabla `Pagos`, `CHK_IMPORTE_PAGO`, `FN_TIENE_PAGO_CORRIENTE`, consulta 1 (total pagado), `PR_INFORME_MOROSIDAD` |
+| **R.F.02.** Gestionar los equipos y sus jugadores | Tablas `Equipos` y `Pertenece_Equipo`, `UQ_EQUIPO_GRUPO_TEMP`, `TRG_MAX_JUGADORES_EQUIPO_INS/_UPD`, consulta 1 |
+| **R.F.03.** Registrar sesiones y participaciones | Tablas `Sesiones_Entrenamiento` y `Participaciones`, `PR_REGISTRAR_PARTICIPACION`, `TRG_VALIDAR_PARTICIPACION_INS/_UPD`, `FN_RENDIMIENTO_MEDIO`, consultas 2 y 3 |
+| **R.F.04.** Alquilar campos deportivos | Tabla `Campos`, `CHK_ESTADO_CAMPO`, `TRG_SESION_INS/_UPD`, consulta 2 |
+| **R.N.F. 01.** Contraseñas seguras | `SHA2(p_password, 256)` en `PR_REGISTRAR_JUGADOR` y `PR_REGISTRAR_GESTOR` |
+| **R.N.F. 02.** Control automático de fallos | Todos los `CHECK`, `UNIQUE` y triggers anteriores, que devuelven un error con `SIGNAL SQLSTATE '45000'` |
+
+### 8.3. Consultas, funciones y procedimientos
+
+| Elemento SQL | Script | Enunciado |
+| :--- | :--- | :--- |
+| `FN_TIENE_PAGO_CORRIENTE` | 2 | Dado un jugador y una fecha, devolver 1 si el jugador tiene algún pago en ese mes y año, y 0 si no. |
+| `FN_RENDIMIENTO_MEDIO` | 2 | Dado un jugador, devolver la media de `Rendimiento` de sus participaciones (0 si no tiene ninguna). |
+| `PR_REGISTRAR_JUGADOR` | 2 | Dar de alta a un jugador como Usuario y como Jugador a la vez, o no darlo de alta. |
+| `PR_REGISTRAR_GESTOR` | 2 | Dar de alta a un gestor como Usuario y como Gestor a la vez, o no darlo de alta. |
+| `PR_REGISTRAR_PARTICIPACION` | 2 | Registrar que un jugador acude a una sesión en una fecha y con un rendimiento. |
+| Consulta 1 | 3 | Listar todos los jugadores con el grupo y la temporada de su equipo, el total que han pagado y su rendimiento medio. |
+| Consulta 2 | 3 | Listar las sesiones por orden de fecha, con el campo, su estado, el gestor que lo alquila y el equipo que entrena. |
+| Consulta 3 | 3 | Listar las participaciones por sesión, con el día, el equipo, el jugador, la fecha en que acudió y su rendimiento. |
+| `PR_INFORME_MOROSIDAD` (cursor) | 3 | Mostrar los jugadores con equipo que no han pagado el mes actual, con su equipo y su teléfono. |
+| `PR_EJECUTAR_ESCENARIOS` | 5 | Ejecutar los escenarios del apartado 5.2 y mostrar si cada uno se acepta o qué error devuelve. |
 
 -- fin entregable 3 --
 
 ## Referencias
 
-
+* Apuntes de la asignatura Introducción a la Ingeniería del Software y los Sistemas de Información I (IISSI 1), temas 2 a 13, curso 2026/2027.
+* MariaDB Foundation. *MariaDB Knowledge Base*: CREATE TABLE, CREATE PROCEDURE, CREATE FUNCTION, CREATE TRIGGER, SIGNAL y cursores. https://mariadb.com/kb/
+* Object Management Group. *Unified Modeling Language (UML), versión 2.5.1*. https://www.omg.org/spec/UML/
+* Object Management Group. *Object Constraint Language (OCL), versión 2.4*. https://www.omg.org/spec/OCL/
+* Mermaid. *Class diagrams*. https://mermaid.js.org/syntax/classDiagram.html
