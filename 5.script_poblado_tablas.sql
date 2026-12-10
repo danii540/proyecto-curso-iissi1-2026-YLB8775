@@ -1,4 +1,8 @@
--- 1. Gestor y jugadores (las contraseñas se guardan como hash SHA-256)
+-- =========================================================================
+-- 5. Poblado de tablas y escenarios de prueba (MariaDB)
+-- =========================================================================
+
+-- 1. Gestora y jugadores (las contraseñas se guardan como hash SHA-256, R.N.F. 01)
 CALL PR_REGISTRAR_GESTOR('marta@golyformacion.es', 'Marta2026!', 'Marta Gómez', '600111222');                      -- id 1
 CALL PR_REGISTRAR_JUGADOR('lucas@golyformacion.es', 'Lucas2026!', 'Lucas Martín', '600333444', DATE '2015-05-12');   -- id 2
 CALL PR_REGISTRAR_JUGADOR('ana@golyformacion.es', 'Ana2026!', 'Ana Ruiz', '600555666', DATE '2015-08-20');           -- id 3
@@ -30,11 +34,15 @@ VALUES ('2026-11-17 17:00:00', '2026-11-17 18:30:00', 1, 1); -- id 2
 
 -- =========================================================================
 -- ESCENARIOS DE PRUEBA (apartado 5.2 del README)
--- Cada escenario va en su propio bloque con un handler que captura el error
--- esperado y lo muestra como resultado.
 -- =========================================================================
 DELIMITER //
 
+-- -------------------------------------------------------------------------
+-- PROCEDIMIENTO PR_EJECUTAR_ESCENARIOS   (apartado 5.2, R.N.F. 02)
+-- ENUNCIADO: Ejecutar los 12 escenarios de prueba del README y mostrar, para
+-- cada uno, si el sistema lo acepta o qué error devuelve. Cada escenario va en
+-- su propio bloque con un manejador que captura el error esperado.
+-- -------------------------------------------------------------------------
 CREATE OR REPLACE PROCEDURE PR_EJECUTAR_ESCENARIOS ()
 BEGIN
     DECLARE v_msg TEXT;
@@ -45,7 +53,7 @@ BEGIN
     DROP TEMPORARY TABLE IF EXISTS tmp_resultados;
     CREATE TEMPORARY TABLE tmp_resultados (escenario VARCHAR(60), resultado VARCHAR(400));
 
-    -- ESCENARIO 1 (VÁLIDO): Lucas participa en la sesión del 10/11 con rendimiento 8
+    -- ESCENARIO 1. Participación válida: Lucas acude a la sesión del 10/11 con Rendimiento 8
     BEGIN
         DECLARE EXIT HANDLER FOR SQLEXCEPTION
         BEGIN
@@ -56,7 +64,7 @@ BEGIN
         INSERT INTO tmp_resultados VALUES ('1. Participacion valida', 'OK: participacion de Lucas registrada');
     END;
 
-    -- ESCENARIO 2 (R01): Ana no ha pagado noviembre
+    -- ESCENARIO 2 (viola R01; R.N.01, R.N.03): Ana no ha pagado noviembre
     BEGIN
         DECLARE EXIT HANDLER FOR SQLEXCEPTION
         BEGIN
@@ -67,7 +75,7 @@ BEGIN
         INSERT INTO tmp_resultados VALUES ('2. Sin pago del mes (R01)', 'ERROR: deberia haberse rechazado');
     END;
 
-    -- ESCENARIO 3 (R02): rendimiento 11 (Lucas en la sesión del 17/11)
+    -- ESCENARIO 3 (viola R02; R.N.02): Lucas en la sesión del 17/11 con Rendimiento 11
     BEGIN
         DECLARE EXIT HANDLER FOR SQLEXCEPTION
         BEGIN
@@ -78,7 +86,7 @@ BEGIN
         INSERT INTO tmp_resultados VALUES ('3. Rendimiento 11 (R02)', 'ERROR: deberia haberse rechazado');
     END;
 
-    -- ESCENARIO 4 (R03): Pablo (Cadete B) en una sesión de Alevín A
+    -- ESCENARIO 4 (viola R03; R.N.04): Pablo (Cadete B) en una sesión de Alevín A
     BEGIN
         DECLARE EXIT HANDLER FOR SQLEXCEPTION
         BEGIN
@@ -89,7 +97,7 @@ BEGIN
         INSERT INTO tmp_resultados VALUES ('4. Otro equipo (R03)', 'ERROR: deberia haberse rechazado');
     END;
 
-    -- ESCENARIO 5 (R04): jugador número 26 en Infantil A
+    -- ESCENARIO 5 (viola R04; R.I.04): jugador número 26 en Infantil A
     INSERT INTO Equipos (grupo, temporada) VALUES ('Infantil A', '2026/2027');
     SET v_equipo = LAST_INSERT_ID();
     SET v_i = 1;
@@ -112,7 +120,7 @@ BEGIN
         INSERT INTO tmp_resultados VALUES ('5. Jugador 26 (R04)', 'ERROR: deberia haberse rechazado');
     END;
 
-    -- ESCENARIO 6 (R05): sesión en un campo INACTIVO
+    -- ESCENARIO 6 (viola R05; R.I.08): sesión en el Campo Municipal Sur, que está inactivo
     BEGIN
         DECLARE EXIT HANDLER FOR SQLEXCEPTION
         BEGIN
@@ -124,7 +132,7 @@ BEGIN
         INSERT INTO tmp_resultados VALUES ('6. Campo inactivo (R05)', 'ERROR: deberia haberse rechazado');
     END;
 
-    -- ESCENARIO 7 (R06): equipo repetido (mismo grupo y temporada)
+    -- ESCENARIO 7 (viola R06; R.I.04): otro equipo Alevín A en 2026/2027
     BEGIN
         DECLARE EXIT HANDLER FOR SQLEXCEPTION
         BEGIN
@@ -135,7 +143,7 @@ BEGIN
         INSERT INTO tmp_resultados VALUES ('7. Equipo repetido (R06)', 'ERROR: deberia haberse rechazado');
     END;
 
-    -- ESCENARIO 8 (R07): convertir a un jugador en gestor
+    -- ESCENARIO 8 (viola R07; R.I.01): cambiar a Lucas de JUGADOR a GESTOR
     BEGIN
         DECLARE EXIT HANDLER FOR SQLEXCEPTION
         BEGIN
@@ -146,7 +154,7 @@ BEGIN
         INSERT INTO tmp_resultados VALUES ('8. Cambio de tipo (R07)', 'ERROR: deberia haberse rechazado');
     END;
 
-    -- ESCENARIO 9 (R08): sesión que termina antes de empezar
+    -- ESCENARIO 9 (viola R08; R.I.05): sesión de 19:00 a 18:00
     BEGIN
         DECLARE EXIT HANDLER FOR SQLEXCEPTION
         BEGIN
@@ -158,7 +166,7 @@ BEGIN
         INSERT INTO tmp_resultados VALUES ('9. Fin antes de inicio (R08)', 'ERROR: deberia haberse rechazado');
     END;
 
-    -- ESCENARIO 10 (R09): fecha de asistencia distinta del día de la sesión
+    -- ESCENARIO 10 (viola R09; R.I.06): Lucas en la sesión del 17/11 con fechaAcude 18/11
     BEGIN
         DECLARE EXIT HANDLER FOR SQLEXCEPTION
         BEGIN
@@ -169,7 +177,7 @@ BEGIN
         INSERT INTO tmp_resultados VALUES ('10. Fecha de asistencia (R09)', 'ERROR: deberia haberse rechazado');
     END;
 
-    -- ESCENARIO 11 (R04 por UPDATE): mover a Pablo a Infantil A, que ya tiene 25
+    -- ESCENARIO 11 (viola R04; R.I.04): mover a Pablo a Infantil A, que ya tiene 25
     BEGIN
         DECLARE EXIT HANDLER FOR SQLEXCEPTION
         BEGIN
@@ -180,7 +188,7 @@ BEGIN
         INSERT INTO tmp_resultados VALUES ('11. Mover a equipo lleno (R04)', 'ERROR: deberia haberse rechazado');
     END;
 
-    -- ESCENARIO 12: cambiar de equipo una sesión con participaciones
+    -- ESCENARIO 12 (protege R01 y R03): cambiar de equipo la sesión del 10/11, que ya tiene participaciones
     BEGIN
         DECLARE EXIT HANDLER FOR SQLEXCEPTION
         BEGIN
@@ -195,3 +203,6 @@ BEGIN
     DROP TEMPORARY TABLE tmp_resultados;
 END//
 
+DELIMITER ;
+
+CALL PR_EJECUTAR_ESCENARIOS();
