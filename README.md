@@ -25,7 +25,7 @@ Los términos específicos empleados en el dominio del problema son los siguient
   
 * **Gestor:** Perfil derivado de Usuario.
 
-* **Jugador:** Perfil derivado de Usuario, con el atributo propio de 'fechaNacimiento' y atributos derivados de usurio. Realiza pagos, juega en equipos, asiste a sesiones de entrenamiento.
+* **Jugador:** Perfil derivado de Usuario, con el atributo propio de 'fechaNacimiento' y atributos derivados de usuario. Realiza pagos, juega en equipos, asiste a sesiones de entrenamiento.
 
 * **Pago:** Registro asociado a un Jugador que recoge `importe` y `fecha`. El pago mensual debe estar realizado para que el jugador participe en el entrenamiento.
 
@@ -158,7 +158,7 @@ Ambos tienen las credenciales y datos de contacto de Usuario (`email`, `contrase
 
 * Guardar el `nombre`, la `fechaNacimiento` y el `telefono`.
 * Incluir las credenciales heredadas de Usuario.
-* No se permite registrar un jugador sin`fechaNacimiento`.
+* No se permite registrar un jugador sin `fechaNacimiento`.
 
 ---
 
@@ -285,7 +285,7 @@ Un jugador no puede participar en una sesión de entrenamiento a la que no perte
 | **HU-02** | Gestor | Organizar equipos y asignarles jugadores por grupo y temporada (máximo 25 por equipo) | R.F.02, R.I.04 | - |
 | **HU-03** | Gestor | Registrar sesiones de entrenamiento asociadas a un equipo y a un campo | R.F.03, R.I.05 | R.N.04 |
 | **HU-04** | Gestor | Registrar la asistencia y el rendimiento de cada jugador en las sesiones | R.F.03, R.I.06 | R.N.01, R.N.02, R.N.04 |
-| **HU-05** | Gestor | Alquilar y gestionar los campos deportivos | R.F.04, R.I.8 | - |
+| **HU-05** | Gestor | Alquilar y gestionar los campos deportivos | R.F.04, R.I.08 | - |
 | **HU-06** | Gestor | Gestionar los datos de los usuarios (jugadores y gestor) y sus credenciales | R.I.01, R.I.02, R.I.03 | - |
 
 ## 4.3. Requisitos no funcionales (opcional)
