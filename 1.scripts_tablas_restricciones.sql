@@ -17,13 +17,13 @@ DROP TABLE IF EXISTS Usuarios;
 CREATE TABLE Usuarios (
     id_usuario INT NOT NULL AUTO_INCREMENT,
     email VARCHAR(100) NOT NULL,
-    password VARCHAR(255) NOT NULL,          -- hash SHA-256 de la contraseña (R.N.F. 01)
+    password VARCHAR(255) NOT NULL,        
     nombre VARCHAR(100) NOT NULL,
     telefono VARCHAR(20) NOT NULL,
-    tipo_usuario VARCHAR(10) NOT NULL,       -- discriminante de la jerarquía (R07)
+    tipo_usuario VARCHAR(10) NOT NULL,      
     CONSTRAINT PK_USUARIOS PRIMARY KEY (id_usuario),
-    CONSTRAINT UQ_USUARIO_EMAIL UNIQUE (email),                              -- R.I.01
-    CONSTRAINT CHK_TIPO_USUARIO CHECK (tipo_usuario IN ('JUGADOR', 'GESTOR')) -- R07
+    CONSTRAINT UQ_USUARIO_EMAIL UNIQUE (email),                             
+    CONSTRAINT CHK_TIPO_USUARIO CHECK (tipo_usuario IN ('JUGADOR', 'GESTOR')) 
 );
 
 -- Jugadores: subclase de Usuario (R.I.02)
