@@ -35,8 +35,7 @@ ORDER BY s.fechaHoraInicio;
 
 -- -------------------------------------------------------------------------
 -- CONSULTA 3   (R.F.03, R.I.06)
--- ENUNCIADO: Listar las participaciones ordenadas por sesión, con el día de la
--- sesión, el equipo, el jugador, la fecha en que acudió y su rendimiento.
+-- Listar las participaciones ordenadas por sesión, con el día de la sesión, el equipo, el jugador, la fecha en que acudió y su rendimiento.
 -- -------------------------------------------------------------------------
 SELECT DATE(s.fechaHoraInicio) AS diaSesion, e.grupo AS equipo,
        u.nombre AS jugador, pa.fechaAcude, pa.rendimiento
