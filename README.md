@@ -366,17 +366,17 @@ note for Jugador "R03: solo participa en sesiones de equipos a los que pertenece
 
 #### Restricciones del modelo
 
-| ID | Contexto | Restricción (lenguaje natural) | Restricción (OCL) | Requisito |
-|----|----------|--------------------------------|-------------------|-----------|
-| R01 | `Participacion` | El jugador tiene algún pago en el mes de la sesión. | `context Participacion inv R01: self.jugador.pago->exists(p \| p.fecha.month() = self.sesionEntrenamiento.fechaHoraInicio.month() and p.fecha.year() = self.sesionEntrenamiento.fechaHoraInicio.year())` | R.N.01, R.N.03 |
-| R02 | `Participacion` | El rendimiento está entre 0 y 10. | `context Participacion inv R02: self.rendimiento >= 0 and self.rendimiento <= 10` | R.N.02 |
-| R03 | `Participacion` | El jugador pertenece al equipo de la sesión. | `context Participacion inv R03: self.sesionEntrenamiento.equipo.jugador->includes(self.jugador)` | R.N.04 |
-| R04 | `Equipo` | Un equipo no tiene más de 25 jugadores (también expresado en la multiplicidad `0..25`). | `context Equipo inv R04: self.jugador->size() <= 25` | R.N.04 |
-| R05 | `SesionEntrenamiento` | La sesión se realiza en un campo activo. | `context SesionEntrenamiento inv R05: self.campo.estado = Estado::activo` | R.N.08 |
-| R06 | `Equipo` | No hay dos equipos con el mismo grupo y temporada. | `context Equipo inv R06: Equipo.allInstances()->isUnique(e \| Tuple{g = e.grupo, t = e.temporada})` | R.I.04 |
-| R07 | `Usuario` | Todo usuario es Jugador o Gestor, y solo uno de los dos. | `{completa, disjunta}` | RI-01 |
-| R08 | `SesionEntrenamiento` | La sesión termina después de empezar. | `context SesionEntrenamiento inv R08: self.fechaHoraFin > self.fechaHoraInicio` | R.I.05 |
-| R09 | `Participacion` | La fecha de asistencia es el día de la sesión. | `context Participacion inv R09: self.fechaAcude = self.sesionEntrenamiento.fechaHoraInicio.date()` | R.I.06 |
+| ID | Contexto | Restricción (lenguaje natural) | Requisito |
+|----|----------|--------------------------------|-----------|
+| R01 | `Participacion` | El jugador tiene algún pago en el mes de la sesión. | R.N.01, R.N.03 |
+| R02 | `Participacion` | El rendimiento está entre 0 y 10. | R.N.02 |
+| R03 | `Participacion` | El jugador pertenece al equipo de la sesión. | R.N.04 |
+| R04 | `Equipo` | Un equipo no tiene más de 25 jugadores (también expresado en la multiplicidad `0..25`). | R.I.04 |
+| R05 | `SesionEntrenamiento` | La sesión se realiza en un campo activo. | R.I.08 |
+| R06 | `Equipo` | No hay dos equipos con el mismo grupo y temporada. | R.I.04 |
+| R07 | `Usuario` | Todo usuario es Jugador o Gestor, y solo uno de los dos (`{completa, disjunta}`). | R.I.01 |
+| R08 | `SesionEntrenamiento` | La sesión termina después de empezar. | R.I.05 |
+| R09 | `Participacion` | La fecha de asistencia es el día de la sesión. | R.I.06 |
 
 ---
 
