@@ -9,14 +9,17 @@ DELIMITER //
 -- FUNCIÓN FN_TIENE_PAGO_CORRIENTE   (R01, R.N.01, R.N.03, R.F.01)
 -- Dado un jugador y una fecha, devolver 1 si el jugador tiene algún pago en el mismo mes y año de esa fecha, y 0 si no lo tiene.
 -- -------------------------------------------------------------------------
-CREATE OR REPLACE FUNCTION FN_TIENE_PAGO_CORRIENTE (p_id_jugador INT, p_fecha DATE) RETURNS INT
+REATE OR REPLACE FUNCTION FN_TIENE_PAGO_CORRIENTE (
+    p_id_jugador INT,
+    p_fecha DATE
+) RETURNS INT
 READS SQL DATA
 BEGIN
     DECLARE v_count INT DEFAULT 0;
 
     SELECT COUNT(*) INTO v_count
     FROM Pagos
-    WHERE id_jugador = p_id_jugador
+    WHERE jugadorId = p_id_jugador
       AND MONTH(fecha) = MONTH(p_fecha)
       AND YEAR(fecha) = YEAR(p_fecha);
 
@@ -30,17 +33,21 @@ END//
 -- FUNCIÓN FN_RENDIMIENTO_MEDIO   (R.F.03, R.I.06)
 -- Dado un jugador, devolver la media del rendimiento de todas sus participaciones, o 0 si todavía no ha participado en ninguna sesión.
 -- -------------------------------------------------------------------------
-CREATE OR REPLACE FUNCTION FN_RENDIMIENTO_MEDIO (p_id_jugador INT) RETURNS DECIMAL(4,2)
+CREATE OR REPLACE FUNCTION FN_RENDIMIENTO_MEDIO (
+    p_id_jugador INT
+) RETURNS DECIMAL(4,2)
 READS SQL DATA
 BEGIN
     DECLARE v_media DECIMAL(4,2);
 
     SELECT IFNULL(AVG(rendimiento), 0) INTO v_media
     FROM Participaciones
-    WHERE id_jugador = p_id_jugador;
+    WHERE jugadorId = p_id_jugador;
 
     RETURN v_media;
 END//
+
+DELIMITER ;
 
 -- -------------------------------------------------------------------------
 -- PROCEDIMIENTO pRegistrarJugador   (R07, R.I.01, R.I.02, R.N.F. 01)
