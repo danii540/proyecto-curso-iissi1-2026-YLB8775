@@ -28,12 +28,9 @@ END//
 
 -- -------------------------------------------------------------------------
 -- FUNCIÓN FN_RENDIMIENTO_MEDIO   (R.F.03, R.I.06)
--- ENUNCIADO: Dado un jugador, devolver la media del rendimiento de todas sus
--- participaciones, o 0 si todavía no ha participado en ninguna sesión.
+-- Dado un jugador, devolver la media del rendimiento de todas sus participaciones, o 0 si todavía no ha participado en ninguna sesión.
 -- -------------------------------------------------------------------------
-CREATE OR REPLACE FUNCTION FN_RENDIMIENTO_MEDIO (
-    p_id_jugador INT
-) RETURNS DECIMAL(4,2)
+CREATE OR REPLACE FUNCTION FN_RENDIMIENTO_MEDIO (p_id_jugador INT) RETURNS DECIMAL(4,2)
 READS SQL DATA
 BEGIN
     DECLARE v_media DECIMAL(4,2);
@@ -46,83 +43,105 @@ BEGIN
 END//
 
 -- -------------------------------------------------------------------------
--- PROCEDIMIENTO PR_REGISTRAR_JUGADOR   (R07, R.I.01, R.I.02, R.N.F. 01)
--- ENUNCIADO: Dar de alta a un jugador con sus datos de usuario y su fecha de
--- nacimiento, creándolo a la vez como Usuario y como Jugador (o no creando
--- nada si algo falla) y guardando su contraseña cifrada.
+-- PROCEDIMIENTO pRegistrarJugador   (R07, R.I.01, R.I.02, R.N.F. 01)
+-- Dar de alta a un jugador con sus datos de usuario y su fecha de nacimiento, creándolo a la vez como Usuario y como Jugador (o no creando nada si algo falla) y guardando su contraseña cifrada.
 -- -------------------------------------------------------------------------
-CREATE OR REPLACE PROCEDURE PR_REGISTRAR_JUGADOR (
-    p_email VARCHAR(100),
-    p_password VARCHAR(255),
-    p_nombre VARCHAR(100),
-    p_telefono VARCHAR(20),
-    p_fecha_nac DATE
-)
+DELIMITER //
+CREATE OR REPLACE PROCEDURE pRegistrarJugador (emailUsuario VARCHAR(100), contrasenaUsuario VARCHAR(255),
+	nombreUsuario VARCHAR(100), telefonoUsuario VARCHAR(20), fechaDeNacimiento DATE)
 BEGIN
-    DECLARE v_id_usuario INT;
-    DECLARE EXIT HANDLER FOR SQLEXCEPTION
-    BEGIN
-        ROLLBACK;
-        RESIGNAL;
-    END;
+     DECLARE numUsuarios INT;
 
-    START TRANSACTION;
-    INSERT INTO Usuarios (email, password, nombre, telefono, tipo_usuario)
-    VALUES (p_email, SHA2(p_password, 256), p_nombre, p_telefono, 'JUGADOR');
+     -- Manejo de errores: si algo falla, se deshace todo
+     DECLARE EXIT HANDLER FOR SQLEXCEPTION
+     BEGIN
+          ROLLBACK;
+          RESIGNAL;
+     END;
 
-    SET v_id_usuario = LAST_INSERT_ID();
+     SET numUsuarios = (SELECT COUNT(*) FROM Usuarios WHERE email=emailUsuario);
 
-    INSERT INTO Jugadores (id_usuario, fecha_nacimiento)
-    VALUES (v_id_usuario, p_fecha_nac);
-    COMMIT;
-END//
+     IF(numUsuarios > 0) THEN
+         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT =
+	'Ya existe un usuario con este email';
+     END IF;
+
+     START TRANSACTION;
+
+     INSERT INTO Usuarios (email, contrasena, nombre, telefono, tipoUsuario)
+     VALUES (emailUsuario, SHA2(contrasenaUsuario, 256), nombreUsuario, telefonoUsuario, 'JUGADOR');
+
+     INSERT INTO Jugadores (id, fechaNacimiento)
+     VALUES (LAST_INSERT_ID(), fechaDeNacimiento);
+
+     COMMIT;
+END //
+DELIMITER ;
+
 
 -- -------------------------------------------------------------------------
--- PROCEDIMIENTO PR_REGISTRAR_GESTOR   (R07, R.I.01, R.I.03, R.N.F. 01)
--- ENUNCIADO: Dar de alta a un gestor con sus datos de usuario, creándolo a la
--- vez como Usuario y como Gestor (o no creando nada si algo falla) y
--- guardando su contraseña cifrada.
+-- PROCEDIMIENTO pRegistrarGestor   (R07, R.I.01, R.I.03, R.N.F. 01)
+-- Dar de alta a un gestor con sus datos de usuario, creándolo a la vez como Usuario y como Gestor (o no creando nada si algo falla) y guardando su contraseña cifrada.
 -- -------------------------------------------------------------------------
-CREATE OR REPLACE PROCEDURE PR_REGISTRAR_GESTOR (
-    p_email VARCHAR(100),
-    p_password VARCHAR(255),
-    p_nombre VARCHAR(100),
-    p_telefono VARCHAR(20)
-)
+DELIMITER //
+CREATE OR REPLACE PROCEDURE pRegistrarGestor (emailUsuario VARCHAR(100), contrasenaUsuario VARCHAR(255),
+	nombreUsuario VARCHAR(100), telefonoUsuario VARCHAR(20))
 BEGIN
-    DECLARE v_id_usuario INT;
-    DECLARE EXIT HANDLER FOR SQLEXCEPTION
-    BEGIN
-        ROLLBACK;
-        RESIGNAL;
-    END;
+     DECLARE numUsuarios INT;
 
-    START TRANSACTION;
-    INSERT INTO Usuarios (email, password, nombre, telefono, tipo_usuario)
-    VALUES (p_email, SHA2(p_password, 256), p_nombre, p_telefono, 'GESTOR');
+     -- Manejo de errores: si algo falla, se deshace todo
+     DECLARE EXIT HANDLER FOR SQLEXCEPTION
+     BEGIN
+          ROLLBACK;
+          RESIGNAL;
+     END;
 
-    SET v_id_usuario = LAST_INSERT_ID();
+     SET numUsuarios = (SELECT COUNT(*) FROM Usuarios WHERE email=emailUsuario);
 
-    INSERT INTO Gestores (id_usuario)
-    VALUES (v_id_usuario);
-    COMMIT;
-END//
+     IF(numUsuarios > 0) THEN
+         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT =
+	'Ya existe un usuario con este email';
+     END IF;
+
+     START TRANSACTION;
+
+     INSERT INTO Usuarios (email, contrasena, nombre, telefono, tipoUsuario)
+     VALUES (emailUsuario, SHA2(contrasenaUsuario, 256), nombreUsuario, telefonoUsuario, 'GESTOR');
+
+     INSERT INTO Gestores (id)
+     VALUES (LAST_INSERT_ID());
+
+     COMMIT;
+END //
+DELIMITER ;
+
 
 -- -------------------------------------------------------------------------
--- PROCEDIMIENTO PR_REGISTRAR_PARTICIPACION   (R.F.03, R.I.06)
--- ENUNCIADO: Registrar que un jugador acude a una sesión de entrenamiento en
--- una fecha y con un rendimiento. Las reglas R01, R03 y R09 las comprueba el
--- trigger de Participaciones y R02, el CHECK de la tabla.
+-- PROCEDIMIENTO pRegistrarParticipacion   (R.F.03, R.I.06)
+-- Registrar que un jugador acude a una sesión de entrenamiento en una fecha y con un rendimiento, comprobando antes que existen el jugador y la sesión. Las reglas R01, R03 y R09 las comprueba el trigger de Participaciones y R02, el CHECK de la tabla.
 -- -------------------------------------------------------------------------
-CREATE OR REPLACE PROCEDURE PR_REGISTRAR_PARTICIPACION (
-    p_id_jugador INT,
-    p_id_sesion INT,
-    p_fecha_acude DATE,
-    p_rendimiento INT
-)
+DELIMITER //
+CREATE OR REPLACE PROCEDURE pRegistrarParticipacion (idDeJugador INT, idDeSesion INT,
+	fechaDeAcude DATE, rendimientoSesion INT)
 BEGIN
-    INSERT INTO Participaciones (id_jugador, id_sesion, fecha_acude, rendimiento)
-    VALUES (p_id_jugador, p_id_sesion, p_fecha_acude, p_rendimiento);
-END//
+     DECLARE numJugadores INT;
+     DECLARE numSesiones INT;
 
+     SET numJugadores = (SELECT COUNT(*) FROM Jugadores WHERE id=idDeJugador);
+
+     IF(numJugadores = 0) THEN
+         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT =
+	'No existe ningún jugador con este ID';
+     END IF;
+
+     SET numSesiones = (SELECT COUNT(*) FROM SesionesEntrenamiento WHERE id=idDeSesion);
+
+     IF(numSesiones = 0) THEN
+         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT =
+	'No existe ninguna sesión de entrenamiento con este ID';
+     END IF;
+
+     INSERT INTO Participaciones (fechaAcude, rendimiento, jugadorId, sesionId)
+     VALUES (fechaDeAcude, rendimientoSesion, idDeJugador, idDeSesion);
+END //
 DELIMITER ;
