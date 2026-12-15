@@ -9,7 +9,7 @@ DELIMITER //
 -- FUNCIÓN FN_TIENE_PAGO_CORRIENTE   (R01, R.N.01, R.N.03, R.F.01)
 -- Dado un jugador y una fecha, devolver 1 si el jugador tiene algún pago en el mismo mes y año de esa fecha, y 0 si no lo tiene.
 -- -------------------------------------------------------------------------
-REATE OR REPLACE FUNCTION FN_TIENE_PAGO_CORRIENTE (
+CREATE OR REPLACE FUNCTION FN_TIENE_PAGO_CORRIENTE (
     p_id_jugador INT,
     p_fecha DATE
 ) RETURNS INT
