@@ -1,103 +1,111 @@
 -- =========================================================================
 -- 3. Consultas y cursores (MariaDB)
+-- Academia de Fútbol "Gol & Formación"
 -- =========================================================================
+
 
 -- -------------------------------------------------------------------------
 -- CONSULTA 1   (R.F.01, R.F.02)
--- ENUNCIADO: Listar todos los jugadores con el grupo y la temporada de su
--- equipo, el total de dinero que han pagado y su rendimiento medio.
+-- Listar todos los jugadores con el grupo y la temporada de su equipo, el total de dinero que han pagado y su rendimiento medio.
 -- -------------------------------------------------------------------------
-SELECT u.nombre AS jugador,
-       e.grupo,
-       e.temporada,
-       IFNULL((SELECT SUM(p.importe) FROM Pagos p WHERE p.id_jugador = j.id_usuario), 0) AS total_pagado,
-       FN_RENDIMIENTO_MEDIO(j.id_usuario) AS rendimiento_medio
-FROM Usuarios u
-JOIN Jugadores j ON u.id_usuario = j.id_usuario
-LEFT JOIN Pertenece_Equipo pe ON j.id_usuario = pe.id_jugador
-LEFT JOIN Equipos e ON pe.id_equipo = e.id_equipo
+SELECT u.nombre, e.grupo, e.temporada,
+       IFNULL(SUM(p.importe), 0) AS totalPagado,
+       FN_RENDIMIENTO_MEDIO(j.id) AS rendimientoMedio
+FROM Jugadores j
+JOIN Usuarios u ON j.id = u.id
+LEFT JOIN Pertenencias pe ON j.id = pe.jugadorId
+LEFT JOIN Equipos e ON pe.equipoId = e.id
+LEFT JOIN Pagos p ON j.id = p.jugadorId
+GROUP BY j.id, e.id
 ORDER BY e.temporada DESC, e.grupo, u.nombre;
+
 
 -- -------------------------------------------------------------------------
 -- CONSULTA 2   (R.F.03, R.F.04)
--- ENUNCIADO: Listar las sesiones de entrenamiento por orden de fecha, con el
--- campo donde se realizan, su estado, el gestor que lo alquila y el equipo
--- que entrena.
+-- Listar las sesiones de entrenamiento por orden de fecha, con el campo donde se realizan, su estado, el gestor que lo alquila y el equipo que entrena.
 -- -------------------------------------------------------------------------
-SELECT c.ubicacion AS campo,
-       c.estado,
-       ug.nombre AS gestor_responsable,
-       e.grupo AS equipo,
-       s.fecha_hora_inicio,
-       s.fecha_hora_fin
-FROM Sesiones_Entrenamiento s
-JOIN Campos c ON s.id_campo = c.id_campo
-JOIN Usuarios ug ON c.id_gestor = ug.id_usuario
-JOIN Equipos e ON s.id_equipo = e.id_equipo
-ORDER BY s.fecha_hora_inicio;
+SELECT c.ubicacion AS campo, c.estado, u.nombre AS gestorResponsable,
+       e.grupo AS equipo, s.fechaHoraInicio, s.fechaHoraFin
+FROM SesionesEntrenamiento s
+JOIN Campos c ON s.campoId = c.id
+JOIN Usuarios u ON c.gestorId = u.id
+JOIN Equipos e ON s.equipoId = e.id
+ORDER BY s.fechaHoraInicio;
+
 
 -- -------------------------------------------------------------------------
 -- CONSULTA 3   (R.F.03, R.I.06)
 -- ENUNCIADO: Listar las participaciones ordenadas por sesión, con el día de la
 -- sesión, el equipo, el jugador, la fecha en que acudió y su rendimiento.
 -- -------------------------------------------------------------------------
-SELECT DATE(s.fecha_hora_inicio) AS dia_sesion,
-       e.grupo AS equipo,
-       u.nombre AS jugador,
-       pa.fecha_acude,
-       pa.rendimiento
+SELECT DATE(s.fechaHoraInicio) AS diaSesion, e.grupo AS equipo,
+       u.nombre AS jugador, pa.fechaAcude, pa.rendimiento
 FROM Participaciones pa
-JOIN Sesiones_Entrenamiento s ON pa.id_sesion = s.id_sesion
-JOIN Equipos e ON s.id_equipo = e.id_equipo
-JOIN Usuarios u ON pa.id_jugador = u.id_usuario
-ORDER BY s.fecha_hora_inicio, e.grupo, u.nombre;
+JOIN SesionesEntrenamiento s ON pa.sesionId = s.id
+JOIN Equipos e ON s.equipoId = e.id
+JOIN Usuarios u ON pa.jugadorId = u.id
+ORDER BY s.fechaHoraInicio, e.grupo, u.nombre;
 
+
+-- -------------------------------------------------------------------------
+-- CONSULTA 4   (R.F.02, R.I.04)
+-- Listar los equipos que tienen más de 2 jugadores, con su número de jugadores, ordenados de más a menos jugadores.
+-- -------------------------------------------------------------------------
+SELECT e.grupo, e.temporada, COUNT(*) AS numJugadores
+FROM Equipos e
+JOIN Pertenencias pe ON e.id = pe.equipoId
+GROUP BY e.id, e.grupo, e.temporada
+HAVING numJugadores > 2
+ORDER BY numJugadores DESC;
+
+
+-- -------------------------------------------------------------------------
+-- PROCEDIMIENTO CON CURSOR pInformeMorosidad   (R.F.01, R.N.01)
+-- Recorrer con un cursor los jugadores que pertenecen a algún equipo y no han pagado todavía el mes actual, y mostrar para cada uno su nombre, su equipo y su teléfono.
+-- -------------------------------------------------------------------------
 DELIMITER //
-
--- -------------------------------------------------------------------------
--- PROCEDIMIENTO CON CURSOR PR_INFORME_MOROSIDAD   (R.F.01, R.N.01)
--- ENUNCIADO: Recorrer con un cursor los jugadores que pertenecen a algún equipo
--- y no han pagado todavía el mes actual, y mostrar para cada uno su nombre,
--- su equipo y su teléfono.
--- (En MariaDB no hay bloques anónimos ni DBMS_OUTPUT: el cursor va dentro de
--- un procedimiento y el informe se devuelve con un SELECT final.)
--- -------------------------------------------------------------------------
-CREATE OR REPLACE PROCEDURE PR_INFORME_MOROSIDAD ()
+CREATE OR REPLACE PROCEDURE pInformeMorosidad ()
 BEGIN
-    DECLARE v_fin BOOLEAN DEFAULT FALSE;
-    DECLARE v_id_usuario INT;
-    DECLARE v_nombre VARCHAR(100);
-    DECLARE v_telefono VARCHAR(20);
-    DECLARE v_grupo VARCHAR(50);
+     DECLARE fin BOOLEAN DEFAULT FALSE;
+     DECLARE nombreJugador VARCHAR(100);
+     DECLARE telefonoJugador VARCHAR(20);
+     DECLARE grupoEquipo VARCHAR(50);
 
-    DECLARE c_morosos CURSOR FOR
-        SELECT u.id_usuario, u.nombre, u.telefono, e.grupo
-        FROM Usuarios u
-        JOIN Jugadores j ON u.id_usuario = j.id_usuario
-        JOIN Pertenece_Equipo pe ON j.id_usuario = pe.id_jugador
-        JOIN Equipos e ON pe.id_equipo = e.id_equipo
-        WHERE FN_TIENE_PAGO_CORRIENTE(j.id_usuario, CURDATE()) = 0;
+     -- Cursor con los jugadores sin pago en el mes actual
+     DECLARE cMorosos CURSOR FOR
+          SELECT u.nombre, u.telefono, e.grupo
+          FROM Jugadores j
+          JOIN Usuarios u ON j.id = u.id
+          JOIN Pertenencias pe ON j.id = pe.jugadorId
+          JOIN Equipos e ON pe.equipoId = e.id
+          WHERE FN_TIENE_PAGO_CORRIENTE(j.id, CURDATE()) = 0
+          ORDER BY e.grupo, u.nombre;
 
-    DECLARE CONTINUE HANDLER FOR NOT FOUND SET v_fin = TRUE;
+     -- Cuando el cursor no tiene más filas, se marca el final
+     DECLARE CONTINUE HANDLER FOR NOT FOUND SET fin = TRUE;
 
-    DROP TEMPORARY TABLE IF EXISTS tmp_informe_morosos;
-    CREATE TEMPORARY TABLE tmp_informe_morosos (linea VARCHAR(300));
+     DROP TEMPORARY TABLE IF EXISTS InformeMorosos;
+     CREATE TEMPORARY TABLE InformeMorosos (linea VARCHAR(300));
 
-    OPEN c_morosos;
-    bucle: LOOP
-        FETCH c_morosos INTO v_id_usuario, v_nombre, v_telefono, v_grupo;
-        IF v_fin THEN
-            LEAVE bucle;
-        END IF;
-        INSERT INTO tmp_informe_morosos
-        VALUES (CONCAT('Jugador: ', v_nombre, ' | Equipo: ', v_grupo, ' | Tel: ', v_telefono));
-    END LOOP;
-    CLOSE c_morosos;
+     OPEN cMorosos;
 
-    SELECT linea AS informe_jugadores_sin_pago_mes_actual FROM tmp_informe_morosos;
-    DROP TEMPORARY TABLE tmp_informe_morosos;
-END//
+     -- Se lee la primera fila
+     FETCH cMorosos INTO nombreJugador, telefonoJugador, grupoEquipo;
 
+     -- Mientras queden filas: se guarda la fila y se lee la siguiente
+     WHILE NOT fin DO
+          INSERT INTO InformeMorosos (linea)
+          VALUES (CONCAT('Jugador: ', nombreJugador, ' | Equipo: ', grupoEquipo,
+                         ' | Tel: ', telefonoJugador));
+
+          FETCH cMorosos INTO nombreJugador, telefonoJugador, grupoEquipo;
+     END WHILE;
+
+     CLOSE cMorosos;
+
+     SELECT linea AS jugadoresSinPagoMesActual FROM InformeMorosos;
+     DROP TEMPORARY TABLE InformeMorosos;
+END //
 DELIMITER ;
 
-CALL PR_INFORME_MOROSIDAD();
+CALL pInformeMorosidad();
