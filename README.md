@@ -123,7 +123,7 @@ Ambos tienen las credenciales y datos de contacto de Usuario (`email`, `contrase
 **Prueba de aceptación**
 
 * Asociar los campos alquilados con el Gestor.
-* Registrar y consultar los tres atributos del Campo (`Item 1`, `Item 2` e `Item 3`), cuyos nombres aparecen así en el modelo conceptual.
+* Registrar y consultar la ubicación y el estado (activo o inactivo) de cada campo.
 
 ---
 
@@ -172,7 +172,7 @@ Ambos tienen las credenciales y datos de contacto de Usuario (`email`, `contrase
 
 **Prueba de aceptación**
 
-* Se registra un campo alquilado por un gestor y aparece ese gestor como responsable en el calendario (RF-04).
+* Se registra un campo alquilado por un gestor y aparece ese gestor como responsable en el calendario (R.F.04).
 
 ---
 
@@ -294,8 +294,7 @@ Un jugador no puede participar en una sesión de entrenamiento a la que no perte
 Como Jugador / Gestor quiero que mi clave se guarde encriptada en la base de datos para que nadie pueda robármela.
 
 ### R.N.F. 02. Control automático de fallos en los datos
-Como Gestor quiero que el sistema me avise o me bloquee si pongo mal una nota o un contrato para no guardar datos incorrectos por descuido.
-
+Como Gestor quiero que el sistema me avise o me bloquee si introduzco datos que no cumplen las reglas de la academia (un pago sin importe, un rendimiento fuera de 0-10, un jugador en un equipo lleno...) para no guardar datos incorrectos por descuido.
 
 -- fin entregable 1 --
 
@@ -355,12 +354,12 @@ Gestor "1" -- "*" Campo : alquila
 SesionEntrenamiento "*" -- "1" Campo : se ubica en
 Campo ..> Estado
 
-note for Usuario "{completa, disjunta}: todo Usuario es Jugador o Gestor"
-note for Equipo "Máx. 25 jugadores por equipo"
-note for Pago "R01: el pago mensual debe estar realizado para participar en el entrenamiento"
-note for Participacion "R02: el Rendimiento debe estar entre 0 y 10"
-note for SesionEntrenamiento "R03: no se puede introducir una sesión si un jugador no tiene el pago corriente de ese mes"
-note for Jugador "R04: un jugador no puede participar en una sesión de un equipo al que no pertenece"
+note for Usuario "R07: {completa, disjunta}, todo Usuario es Jugador o Gestor"
+note for Equipo "R04: máx. 25 jugadores. R06: grupo y temporada únicos"
+note for Pago "R01: el jugador debe tener pagado el mes de la sesión para participar"
+note for Participacion "R02: Rendimiento entre 0 y 10. R09: fechaAcude es el día de la sesión"
+note for SesionEntrenamiento "R05: solo en campos activos. R08: el fin es posterior al inicio"
+note for Jugador "R03: solo participa en sesiones de equipos a los que pertenece"
 ```
 
 > `Participacion` es la clase de asociación entre `Jugador` y `SesionEntrenamiento` (Mermaid no soporta clases de asociación de forma nativa, por eso se representa con dos líneas discontinuas).
@@ -369,21 +368,21 @@ note for Jugador "R04: un jugador no puede participar en una sesión de un equip
 
 | ID | Contexto | Restricción (lenguaje natural) | Restricción (OCL) | Requisito |
 |----|----------|--------------------------------|-------------------|-----------|
-| R01 | `Participacion` | El jugador tiene algún pago en el mes de la sesión. | `context Participacion inv R01: self.jugador.pago->exists(p \| p.fecha.month() = self.sesionEntrenamiento.fechaHoraInicio.month() and p.fecha.year() = self.sesionEntrenamiento.fechaHoraInicio.year())` | RN-01 |
-| R02 | `Participacion` | El rendimiento está entre 0 y 10. | `context Participacion inv R02: self.rendimiento >= 0 and self.rendimiento <= 10` | RN-02 |
-| R03 | `Participacion` | El jugador pertenece al equipo de la sesión. | `context Participacion inv R03: self.sesionEntrenamiento.equipo.jugador->includes(self.jugador)` | RN-03 |
-| R04 | `Equipo` | Un equipo no tiene más de 25 jugadores (también expresado en la multiplicidad `0..25`). | `context Equipo inv R04: self.jugador->size() <= 25` | RN-04 |
-| R05 | `SesionEntrenamiento` | La sesión se realiza en un campo activo. | `context SesionEntrenamiento inv R05: self.campo.estado = Estado::activo` | RN-05 |
-| R06 | `Equipo` | No hay dos equipos con el mismo grupo y temporada. | `context Equipo inv R06: Equipo.allInstances()->isUnique(e \| Tuple{g = e.grupo, t = e.temporada})` | RI-04 |
+| R01 | `Participacion` | El jugador tiene algún pago en el mes de la sesión. | `context Participacion inv R01: self.jugador.pago->exists(p \| p.fecha.month() = self.sesionEntrenamiento.fechaHoraInicio.month() and p.fecha.year() = self.sesionEntrenamiento.fechaHoraInicio.year())` | R.N.01, R.N.03 |
+| R02 | `Participacion` | El rendimiento está entre 0 y 10. | `context Participacion inv R02: self.rendimiento >= 0 and self.rendimiento <= 10` | R.N.02 |
+| R03 | `Participacion` | El jugador pertenece al equipo de la sesión. | `context Participacion inv R03: self.sesionEntrenamiento.equipo.jugador->includes(self.jugador)` | R.N.04 |
+| R04 | `Equipo` | Un equipo no tiene más de 25 jugadores (también expresado en la multiplicidad `0..25`). | `context Equipo inv R04: self.jugador->size() <= 25` | R.N.04 |
+| R05 | `SesionEntrenamiento` | La sesión se realiza en un campo activo. | `context SesionEntrenamiento inv R05: self.campo.estado = Estado::activo` | R.N.08 |
+| R06 | `Equipo` | No hay dos equipos con el mismo grupo y temporada. | `context Equipo inv R06: Equipo.allInstances()->isUnique(e \| Tuple{g = e.grupo, t = e.temporada})` | R.I.04 |
 | R07 | `Usuario` | Todo usuario es Jugador o Gestor, y solo uno de los dos. | `{completa, disjunta}` | RI-01 |
-| R08 | `SesionEntrenamiento` | La sesión termina después de empezar. | `context SesionEntrenamiento inv R08: self.fechaHoraFin > self.fechaHoraInicio` | RI-05 |
-| R09 | `Participacion` | La fecha de asistencia es el día de la sesión. | `context Participacion inv R09: self.fechaAcude = self.sesionEntrenamiento.fechaHoraInicio.date()` | RI-06 |
+| R08 | `SesionEntrenamiento` | La sesión termina después de empezar. | `context SesionEntrenamiento inv R08: self.fechaHoraFin > self.fechaHoraInicio` | R.I.05 |
+| R09 | `Participacion` | La fecha de asistencia es el día de la sesión. | `context Participacion inv R09: self.fechaAcude = self.sesionEntrenamiento.fechaHoraInicio.date()` | R.I.06 |
 
 ---
 
 ### 5.2. Escenarios de prueba
 
-Cada escenario se representa con un diagrama de objetos y se ejecuta en SQL con el procedimiento `PR_EJECUTAR_ESCENARIOS` del script `5.script_poblado_tablas.sql`, que usa los mismos datos.
+Cada escenario se representa con un diagrama de objetos y se ejecuta en SQL con el procedimiento `pEjecutarEscenarios` del script `5.script_poblado_tablas.sql`, que usa los mismos datos.
 
 **Datos comunes a todos los escenarios**
 
@@ -607,7 +606,7 @@ note for s3 "INVÁLIDA: el campo está inactivo (R05)"
 
 #### Escenarios adicionales
 
-Estos escenarios no llevan diagrama de objetos; se comprueban en el mismo procedimiento `PR_EJECUTAR_ESCENARIOS`.
+Estos escenarios no llevan diagrama de objetos; se comprueban en el mismo procedimiento `pEjecutarEscenarios`.
 
 | Escenario | Restricción | Acción | Resultado esperado |
 | :--- | :--- | :--- | :--- |
@@ -683,49 +682,51 @@ Las matrices relacionan los requisitos de información y las reglas de negocio (
 
 Notación: `PK` clave primaria, `AK` clave alternativa, `FK(atributo)/Relación` clave ajena.
 
-**Usuarios**(id_usuario, email, password, nombre, telefono, tipo_usuario)
-* PK(id_usuario)
+**Usuarios**(id, email, contrasena, nombre, telefono, tipoUsuario)
+* PK(id)
 * AK(email)
-* tipo_usuario ∈ {JUGADOR, GESTOR}
+* tipoUsuario ∈ {JUGADOR, GESTOR}
 
-**Jugadores**(id_usuario, fecha_nacimiento)
-* PK(id_usuario)
-* FK(id_usuario)/Usuarios
+**Jugadores**(id, fechaNacimiento)
+* PK(id)
+* FK(id)/Usuarios
 
-**Gestores**(id_usuario)
-* PK(id_usuario)
-* FK(id_usuario)/Usuarios
+**Gestores**(id)
+* PK(id)
+* FK(id)/Usuarios
 
-**Campos**(id_campo, ubicacion, estado, id_gestor)
-* PK(id_campo)
-* FK(id_gestor)/Gestores — asociación *alquila* (1:N)
-* estado ∈ {ACTIVO, INACTIVO}
+**Campos**(id, ubicacion, estado, gestorId)
+* PK(id)
+* FK(gestorId)/Gestores — asociación *alquila* (1:N)
+* estado ∈ {ACTIVO, INACTIVO}, por defecto ACTIVO
 
-**Equipos**(id_equipo, grupo, temporada)
-* PK(id_equipo)
+**Equipos**(id, grupo, temporada)
+* PK(id)
 * AK(grupo, temporada) — R06
 
-**Pertenece_Equipo**(id_jugador, id_equipo)
-* PK(id_jugador, id_equipo)
-* FK(id_jugador)/Jugadores
-* FK(id_equipo)/Equipos
+**Pertenencias**(id, jugadorId, equipoId)
+* PK(id)
+* AK(jugadorId, equipoId)
+* FK(jugadorId)/Jugadores
+* FK(equipoId)/Equipos
 * Asociación *juega en* (N:M)
 
-**Pagos**(id_pago, importe, fecha, id_jugador)
-* PK(id_pago)
-* FK(id_jugador)/Jugadores — asociación *realiza* (1:N)
+**Pagos**(id, importe, fecha, jugadorId)
+* PK(id)
+* FK(jugadorId)/Jugadores — asociación *realiza* (1:N)
 * importe > 0
 
-**Sesiones_Entrenamiento**(id_sesion, fecha_hora_inicio, fecha_hora_fin, id_equipo, id_campo)
-* PK(id_sesion)
-* FK(id_equipo)/Equipos — composición *hace* (1:N, borrado en cascada)
-* FK(id_campo)/Campos — asociación *se ubica en* (1:N)
-* fecha_hora_fin > fecha_hora_inicio — R08
+**SesionesEntrenamiento**(id, fechaHoraInicio, fechaHoraFin, equipoId, campoId)
+* PK(id)
+* FK(equipoId)/Equipos — composición *hace* (1:N, borrado en cascada)
+* FK(campoId)/Campos — asociación *se ubica en* (1:N)
+* fechaHoraFin > fechaHoraInicio — R08
 
-**Participaciones**(id_jugador, id_sesion, fecha_acude, rendimiento)
-* PK(id_jugador, id_sesion)
-* FK(id_jugador)/Jugadores
-* FK(id_sesion)/Sesiones_Entrenamiento
+**Participaciones**(id, fechaAcude, rendimiento, jugadorId, sesionId)
+* PK(id)
+* AK(jugadorId, sesionId)
+* FK(jugadorId)/Jugadores
+* FK(sesionId)/SesionesEntrenamiento
 * Clase de asociación *entrena* (N:M)
 * 0 ≤ rendimiento ≤ 10 — R02
 
@@ -733,26 +734,24 @@ Notación: `PK` clave primaria, `AK` clave alternativa, `FK(atributo)/Relación`
 
 | Modelo conceptual | Modelo relacional |
 | :--- | :--- |
-| `contraseña` | `password` |
-| `fechaNacimiento` | `fecha_nacimiento` |
-| `fechaHoraInicio`, `fechaHoraFin` | `fecha_hora_inicio`, `fecha_hora_fin` |
-| `fechaAcude` | `fecha_acude` |
+| `contraseña` | `contrasena` |
 | `Rendimiento` | `rendimiento` |
-| Enumerado `Estado` {activo, inactivo} | `estado` con `CHECK` {ACTIVO, INACTIVO} |
+| `SesionEntrenamiento` | `SesionesEntrenamiento` |
+| Asociación *juega en* | `Pertenencias` |
+| Enumerado `Estado` {activo, inactivo} | `estado ENUM('ACTIVO', 'INACTIVO')` |
 
 **Decisiones de diseño**
 
-* **Claves de las relaciones N:M.** En `Pertenece_Equipo` y `Participaciones` la pareja de claves ajenas es la clave primaria, en lugar de añadir un identificador artificial con la pareja como AK. Ambas opciones son equivalentes; elegimos la compuesta porque ninguna otra tabla referencia a estas dos.
-* **Enumerado `Estado`.** Al tener solo dos valores fijos, se transforma en un atributo con una restricción `CHECK` en lugar de en una tabla aparte.
-* **Borrado en cascada.** Al borrar un usuario se borran sus datos de jugador o gestor, sus pagos, sus pertenencias a equipos y sus participaciones. Al borrar un equipo se borran sus sesiones (composición *hace*) y, con ellas, sus participaciones. No se puede borrar un gestor que tenga campos ni un campo que tenga sesiones.
-* **3FN.** Todos los atributos son atómicos, no hay dependencias parciales de la clave en las tablas con clave compuesta y ningún atributo no clave depende de otro atributo no clave.
-
+* **Claves.** Todas las relaciones tienen una clave primaria artificial `id`. En las relaciones que vienen de asociaciones N:M (`Pertenencias` y `Participaciones`), la pareja de claves ajenas es una clave alternativa (`UNIQUE`), para que un jugador no aparezca dos veces en el mismo equipo ni en la misma sesión.
+* **Enumerados.** `Estado` y el tipo de usuario tienen valores fijos, así que se transforman en columnas `ENUM` en lugar de en tablas aparte.
+* **Borrado en cascada.** Al borrar un usuario se borran sus datos de jugador o gestor, sus pagos, sus pertenencias a equipos y sus participaciones. Al borrar un equipo se borran sus sesiones (composición *hace*) y, con ellas, sus participaciones. No se puede borrar un gestor que tenga campos ni un campo que tenga sesiones (`ON DELETE RESTRICT`).
+* **3FN.** Todos los atributos son atómicos, no hay dependencias parciales de la clave y ningún atributo no clave depende de otro atributo no clave.
 ### 7.2. Justificación de la estrategia de transformación de jerarquías
 
 La jerarquía `Usuario` → {`Jugador`, `Gestor`} es **completa y disjunta** (R07, R.I.01). Hemos elegido la estrategia de **una relación para cada clase de la jerarquía** (`Usuarios`, `Jugadores` y `Gestores`) por estos motivos:
 
 1. **Claves ajenas por rol.** Cada subclase tiene asociaciones propias: `Jugador` con pagos, equipos y participaciones, y `Gestor` con campos. Al tener tablas separadas, las claves ajenas apuntan a `Jugadores` o a `Gestores`, y la propia estructura impide, por ejemplo, que un gestor juegue en un equipo o que un jugador alquile un campo.
-2. **Sin valores nulos.** `fecha_nacimiento` solo existe en `Jugadores`. Con una única tabla para toda la jerarquía quedaría a `NULL` en todos los gestores.
+2. **Sin valores nulos.** `fechaNacimiento` solo existe en `Jugadores`. Con una única tabla para toda la jerarquía quedaría a `NULL` en todos los gestores.
 3. **Atributos comunes en un solo sitio.** `email` es único para todos los usuarios con una sola restricción `UNIQUE`. Con una tabla por cada subclase habría que comprobarlo entre dos tablas.
 
 ---
