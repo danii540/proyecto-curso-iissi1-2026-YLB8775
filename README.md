@@ -761,7 +761,3 @@ La jerarquía `Usuario` → {`Jugador`, `Gestor`} es **completa y disjunta** (R0
 ## Referencias
 
 * Apuntes de la asignatura Introducción a la Ingeniería del Software y los Sistemas de Información I (IISSI 1), temas 2 a 13, curso 2026/2027.
-* MariaDB Foundation. *MariaDB Knowledge Base*: CREATE TABLE, CREATE PROCEDURE, CREATE FUNCTION, CREATE TRIGGER, SIGNAL y cursores. https://mariadb.com/kb/
-* Object Management Group. *Unified Modeling Language (UML), versión 2.5.1*. https://www.omg.org/spec/UML/
-* Object Management Group. *Object Constraint Language (OCL), versión 2.4*. https://www.omg.org/spec/OCL/
-* Mermaid. *Class diagrams*. https://mermaid.js.org/syntax/classDiagram.html
